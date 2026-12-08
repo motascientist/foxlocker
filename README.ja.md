@@ -102,7 +102,7 @@ FoxLocker はコピーしたパスワードを 30 秒後に消去し、5 分間�
 | **USB メモリ** | ときどき保管庫のファイルをコピーします。 |
 | **GitHub**（自動。すでに使っている人向け） | 空の**プライベート**リポジトリを作ります。FoxLocker で **Settings → GitHub sync** を開き、`ユーザー名/リポジトリ名` を入力して **Connect** をクリックします。以後、変更のたびに自動で保存されます。Git のインストールが必要です。詳しくは[技術メモ](docs/technical.md#github-sync)（英語）をご覧ください。 |
 
-すでに別の場所に保管庫を作りましたか。FoxLocker を閉じ、ファイルをクラウドのフォルダーに移して、もう一度 FoxLocker を開きます。**Vault not found** と表示されるので、**Open another vault** をクリックしてファイルを選びます。
+すでに別の場所に保管庫を作った場合は、FoxLocker を閉じ、ファイルをクラウドのフォルダーに移してから、もう一度 FoxLocker を開きます。**Vault not found** と表示されるので、**Open another vault** をクリックしてファイルを選びます。
 
 ## 新しいパソコンで使う
 
@@ -137,7 +137,7 @@ FoxLocker を使うと、Claude Code のような AI エージェントが、パ
 
 FoxLocker が開いていて、ロックが解除されている必要があります。エージェントが使えるコマンドは[技術メモ](docs/technical.md#scripts-and-ai-agents)（英語）にあります。
 
-## 困ったとき
+## 困ったときは
 
 | 起きたこと | 対処 |
 |---|---|

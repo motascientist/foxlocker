@@ -12,7 +12,7 @@
 <a href="README.ko.md"><img src="docs/flags/kr.svg" width="18" alt=""> 한국어</a>
 </p>
 
-一个住在你自己电脑里的密码管理器。不用注册账号，不用订阅，不向任何人发送任何东西。
+一款只在你自己电脑上运行的密码管理器。无需注册账号，无需订阅，不向任何人发送任何数据。
 
 ![FoxLocker](docs/en/main.png)
 
@@ -20,7 +20,7 @@
 
 ## 你能得到什么
 
-- **一句主密码打开一切。** 你只需要记住一句话，其余的密码都交给 FoxLocker 保管。
+- **一个主密码打开全部。** 你只需记住这一句话，其余的密码都交给 FoxLocker 保管。
 - **密码始终在你手里。** 它们保存在你电脑上的一个加锁文件里。FoxLocker 没有服务器，也不需要注册账号。
 - **一份纸质备份。** FoxLocker 会给你 24 个单词，请抄在纸上。电脑坏了或者忘记主密码时，靠它们就能全部找回。
 - **免费。** 没有套餐，没有广告，代码公开。
@@ -119,23 +119,23 @@ FoxLocker 会在 30 秒后清除已复制的密码，并在 5 分钟不使用后
 
 ![换新电脑](docs/en/new-computer.png)
 
-## 配合 AI 助手使用
+## 配合 AI 智能体使用
 
-FoxLocker 可以让 AI 助手（例如 Claude Code）使用某个密码或令牌，却始终看不到它。助手提出请求，**由你点击按钮来允许**，值会直接交给需要它的程序。
+FoxLocker 可以让 AI 智能体（agent，例如 Claude Code）使用某个密码或令牌，却始终看不到它。智能体提出请求，**由你点击按钮来允许**，值会直接交给需要它的程序。
 
-![配合 AI 助手使用](docs/zh-CN/guide-agent.png)
+![配合 AI 智能体使用](docs/zh-CN/guide-agent.png)
 
-1. **下载 [`fox.exe`](https://github.com/motascientist/foxlocker/releases/latest/download/fox.exe)**，保存到助手的终端能访问的文件夹里，例如你的项目旁边。助手就是用这个小命令来提出请求的。
+1. **下载 [`fox.exe`](https://github.com/motascientist/foxlocker/releases/latest/download/fox.exe)**，保存到智能体的终端能访问的文件夹里，例如你的项目旁边。智能体就是用这个小命令来提出请求的。
 2. **打开 Agent access**，也就是 FoxLocker 左栏底部的开关。它默认是关闭的。
-3. **告诉助手怎样请求。** 把 [AGENTS.md](AGENTS.md)（英文）的内容粘贴到助手的指令里。
-4. **当助手需要某个密钥时，FoxLocker 会弹出一个窗口**，显示它想运行的命令和它请求的条目。点击 **Allow once**（允许一次）。**Always allow this command** 表示以后同一条命令不再询问，**Deny** 表示什么都不给。
-5. **命令带着这个值运行。** 在助手那一边，密钥从不出现：如果程序把它打印出来，显示的是 `[NAME]`。
+3. **告诉智能体怎样请求。** 把 [AGENTS.md](AGENTS.md)（英文）的内容粘贴到智能体的指令里。
+4. **当智能体需要某个机密值时，FoxLocker 会弹出一个窗口**，显示它想运行的命令和它请求的条目。点击 **Allow once**（允许一次）。**Always allow this command** 表示以后同一条命令不再询问，**Deny** 表示什么都不给。
+5. **命令带着这个值运行。** 在智能体那一边，机密值从不出现：如果程序把它打印出来，显示的是 `[NAME]`。
 
-为什么要有这个按钮：除非屏幕前的人点头，否则任何东西都不会离开保险库。助手能看到条目的名称，但看不到它们的值。两分钟内无人回应，请求会被拒绝；所有请求都记录在 **Activity** 里。
+为什么要有这个按钮：除非屏幕前的人点头，否则任何东西都不会离开保险库。智能体能看到条目的名称，但看不到它们的值。两分钟内无人回应，请求会被拒绝；所有请求都记录在 **Activity** 里。
 
-![配合 AI 助手使用](docs/en/approve.png)
+![配合 AI 智能体使用](docs/en/approve.png)
 
-FoxLocker 必须处于打开并已解锁的状态。助手可以使用的命令见[技术说明](docs/technical.md#scripts-and-ai-agents)（英文）。
+FoxLocker 必须处于打开并已解锁的状态。智能体可以使用的命令见[技术说明](docs/technical.md#scripts-and-ai-agents)（英文）。
 
 ## 遇到问题时
 

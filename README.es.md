@@ -22,7 +22,7 @@ Un gestor de contraseñas que vive en tu propio equipo. Sin cuenta, sin suscripc
 
 - **Una frase lo abre todo.** Tú recuerdas una frase. FoxLocker guarda todas las demás contraseñas.
 - **Tus contraseñas se quedan contigo.** Se guardan en un archivo cerrado, en tu equipo. No existe un servidor de FoxLocker ni hay que crear una cuenta.
-- **Una copia en papel.** FoxLocker te da 24 palabras para escribir en papel. Con ellas lo recuperas todo si el equipo se estropea o si olvidas la frase.
+- **Una copia en papel.** FoxLocker te da 24 palabras para escribir en papel. Con ellas lo recuperas todo si el equipo deja de funcionar o si olvidas la frase.
 - **Gratis.** Sin planes, sin anuncios. El código es público.
 
 ## Descargar
@@ -94,12 +94,12 @@ Para ordenar, haz clic en **New folder** en la columna izquierda. Para mover una
 
 ## Guarda una copia en un lugar seguro
 
-Tu bóveda es un archivo. Si el equipo se estropea y no hay copia de ese archivo, las contraseñas se pierden. Elige una de estas opciones:
+Tu bóveda es un archivo. Si el equipo deja de funcionar y no hay copia de ese archivo, las contraseñas se pierden. Elige una de estas opciones:
 
 | Dónde | Cómo |
 |---|---|
 | **Una carpeta en la nube** (lo más sencillo) | Al crear la bóveda, guárdala dentro de la carpeta de Google Drive, OneDrive o Dropbox. El archivo está cerrado, así que el servicio de nube no puede leer tus contraseñas. |
-| **Un pendrive** | Copia en él el archivo de la bóveda de vez en cuando. |
+| **Una memoria USB** | Copia en ella el archivo de la bóveda de vez en cuando. |
 | **GitHub** (automático, para quien ya lo usa) | Crea un repositorio **privado** y vacío. En FoxLocker, abre **Settings → GitHub sync**, escribe `usuario/repositorio` y haz clic en **Connect**. Desde entonces cada cambio se guarda allí solo. Necesita Git instalado; los detalles están en las [notas técnicas](docs/technical.md#github-sync) (en inglés). |
 
 ¿Ya creaste la bóveda en otro sitio? Cierra FoxLocker, mueve el archivo a la carpeta de la nube y abre FoxLocker de nuevo. Dirá **Vault not found**: haz clic en **Open another vault** y elige el archivo.
@@ -111,7 +111,7 @@ Tu bóveda es un archivo. Si el equipo se estropea y no hay copia de ese archivo
 1. **Descarga FoxLocker en el equipo nuevo y ábrelo.**
 2. **Indícale dónde está tu bóveda.**
    - En GitHub: haz clic en **Use a GitHub repository**, escribe `usuario/repositorio` y conecta.
-   - En una carpeta de la nube o en un pendrive: haz clic en **Open an existing vault** y elige el archivo.
+   - En una carpeta de la nube o en una memoria USB: haz clic en **Open an existing vault** y elige el archivo.
 3. **Escribe las 24 palabras de tu papel.** FoxLocker muestra una pantalla llamada **New computer**.
 4. **Elige una frase maestra para este equipo** y haz clic en **Set up this computer**.
 
@@ -142,7 +142,7 @@ FoxLocker tiene que estar abierto y desbloqueado. Los comandos que el agente pue
 | Qué pasó | Qué hacer |
 |---|---|
 | Olvidé la frase maestra | En la pantalla de desbloqueo, haz clic en **Use the recovery words**, escribe las 24 palabras y elige una frase nueva. |
-| Mi equipo se estropeó o me lo robaron | Sigue **Un equipo nuevo**, con tu copia del archivo de la bóveda. Quien tenga el equipo anterior sigue necesitando tu frase maestra para abrir cualquier cosa. |
+| Mi equipo dejó de funcionar o me lo robaron | Sigue **Un equipo nuevo**, con tu copia del archivo de la bóveda. Quien tenga el equipo anterior sigue necesitando tu frase maestra para abrir cualquier cosa. |
 | Perdí el papel con las 24 palabras | Mientras todavía puedas abrir la bóveda, ve a **Settings → Show the recovery words** y escríbelas de nuevo. |
 | Perdí la frase maestra **y** las 24 palabras | La bóveda no se puede abrir, ni tú ni nadie. No hay puerta trasera ni a quién llamar. |
 | Windows dice que el archivo puede ser peligroso | Lo dice de toda aplicación nueva cuyo autor no compró un certificado. Haz clic en **Más información** y luego en **Ejecutar de todas formas**. |
@@ -159,7 +159,7 @@ No. FoxLocker no se conecta a nada, salvo que actives la copia en GitHub.
 **¿Escribe las contraseñas en el navegador por mí?**
 No. Copias la contraseña en FoxLocker y la pegas en el sitio web.
 
-**¿Funciona en el móvil o en Mac?**
+**¿Funciona en el teléfono o en Mac?**
 Todavía no. Solo en Windows.
 
 **¿Cuánto cuesta?**

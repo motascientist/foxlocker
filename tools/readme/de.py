@@ -1,12 +1,12 @@
 D = "https://github.com/motascientist/foxlocker/releases/latest/download"
 T = dict(
-    tagline="Ein Passwort-Manager, der auf Ihrem eigenen Computer lebt. Ohne Konto, ohne Abo, ohne dass etwas an irgendwen gesendet wird.",
+    tagline="Ein Passwort-Manager, der ganz auf Ihrem eigenen Computer läuft. Ohne Konto, ohne Abo, ohne dass etwas an irgendwen gesendet wird.",
     ui_note="Die Oberfläche der App gibt es auf Englisch und Portugiesisch. Die Namen der Schaltflächen stehen hier so, wie sie auf dem Bildschirm erscheinen.",
     h_get="Was Sie bekommen",
     get1="**Eine Passphrase öffnet alles.** Sie merken sich einen Satz. FoxLocker bewahrt alle anderen Passwörter auf.",
     get2="**Ihre Passwörter bleiben bei Ihnen.** Sie liegen in einer verschlossenen Datei auf Ihrem Computer. Es gibt keinen FoxLocker-Server und kein Konto, das angelegt werden muss.",
     get3="**Eine Sicherung auf Papier.** FoxLocker gibt Ihnen 24 Wörter zum Aufschreiben. Mit ihnen bekommen Sie alles zurück, wenn der Computer kaputtgeht oder Sie die Passphrase vergessen.",
-    get4="**Kostenlos.** Keine Tarife, keine Werbung. Der Code ist öffentlich.",
+    get4="**Kostenlos.** Keine Bezahlversion, keine Werbung. Der Code ist öffentlich.",
     h_download="Herunterladen",
     dl1=f"Klicken Sie auf **[FoxLocker für Windows herunterladen]({D}/foxlocker.exe)**.",
     dl2="Öffnen Sie die heruntergeladene Datei. Es muss nichts installiert werden.",
@@ -16,7 +16,7 @@ T = dict(
     s1_t="FoxLocker öffnen", s1="Laden Sie die App herunter und öffnen Sie sie, wie oben beschrieben.",
     s2_t="Auf **Create a vault** klicken (Tresor anlegen)", s2="Der Tresor ist die verschlossene Datei, in der Ihre Passwörter liegen werden.",
     s3_t="Speicherort und Passphrase wählen",
-    s3a="Klicken Sie auf **Choose where to save** und wählen Sie einen Ordner. Der Ordner Dokumente genügt.",
+    s3a="Klicken Sie auf **Choose where to save** und wählen Sie einen Ordner. Der Ordner „Dokumente“ genügt.",
     s3b="Geben Sie eine Passphrase ein: ein paar Wörter, die Sie sich merken können. **Suggest** wählt sechs zufällige Wörter für Sie.",
     s3c="Geben Sie sie noch einmal ein und klicken Sie auf **Create vault**.",
     s3_note="Die Passphrase ist das Einzige, was Sie jeden Tag eintippen. Niemand kann sie für Sie zurücksetzen. Wählen Sie also etwas, das Sie nicht vergessen.",

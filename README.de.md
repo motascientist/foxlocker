@@ -12,7 +12,7 @@
 <a href="README.ko.md"><img src="docs/flags/kr.svg" width="18" alt=""> 한국어</a>
 </p>
 
-Ein Passwort-Manager, der auf Ihrem eigenen Computer lebt. Ohne Konto, ohne Abo, ohne dass etwas an irgendwen gesendet wird.
+Ein Passwort-Manager, der ganz auf Ihrem eigenen Computer läuft. Ohne Konto, ohne Abo, ohne dass etwas an irgendwen gesendet wird.
 
 ![FoxLocker](docs/en/main.png)
 
@@ -23,7 +23,7 @@ Ein Passwort-Manager, der auf Ihrem eigenen Computer lebt. Ohne Konto, ohne Abo,
 - **Eine Passphrase öffnet alles.** Sie merken sich einen Satz. FoxLocker bewahrt alle anderen Passwörter auf.
 - **Ihre Passwörter bleiben bei Ihnen.** Sie liegen in einer verschlossenen Datei auf Ihrem Computer. Es gibt keinen FoxLocker-Server und kein Konto, das angelegt werden muss.
 - **Eine Sicherung auf Papier.** FoxLocker gibt Ihnen 24 Wörter zum Aufschreiben. Mit ihnen bekommen Sie alles zurück, wenn der Computer kaputtgeht oder Sie die Passphrase vergessen.
-- **Kostenlos.** Keine Tarife, keine Werbung. Der Code ist öffentlich.
+- **Kostenlos.** Keine Bezahlversion, keine Werbung. Der Code ist öffentlich.
 
 ## Herunterladen
 
@@ -49,7 +49,7 @@ Der Tresor ist die verschlossene Datei, in der Ihre Passwörter liegen werden.
 
 ### 3. Speicherort und Passphrase wählen
 
-1. Klicken Sie auf **Choose where to save** und wählen Sie einen Ordner. Der Ordner Dokumente genügt.
+1. Klicken Sie auf **Choose where to save** und wählen Sie einen Ordner. Der Ordner „Dokumente“ genügt.
 2. Geben Sie eine Passphrase ein: ein paar Wörter, die Sie sich merken können. **Suggest** wählt sechs zufällige Wörter für Sie.
 3. Geben Sie sie noch einmal ein und klicken Sie auf **Create vault**.
 
