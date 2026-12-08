@@ -1,0 +1,86 @@
+# Security model
+
+FoxLocker has not had an independent review. This document states what the design protects, what it does not, and why.
+
+## Cryptography
+
+No primitive is implemented here. Everything is the [`age`](https://crates.io/crates/age) crate.
+
+| Purpose | Mechanism |
+|---|---|
+| Value encryption | age to an `age1pq1…` recipient: ML-KEM-768 + X25519 hybrid, ChaCha20-Poly1305 payload |
+| Private key at rest | age passphrase encryption: scrypt at a fixed work factor of 2^18 (about one second on a current laptop); stored in the device profile, never in the vault file |
+| Randomness | operating system generator |
+
+Each sealed value is the JSON object `{"n": name, "v": value}`. On opening, `n` must equal the entry name.
+
+## What an attacker with the file can do
+
+The file is designed to be stored in places the owner does not fully control.
+
+- **Read names, titles, usernames, URLs and folder names.** These are plain text by design. Notes are sealed with the value.
+- **Not guess the passphrase.** The file holds no wrapped key, so there is nothing to test a guess against. (Vaults created before version 0.1 embedded the key; the app moves it to the device at the next unlock, but old copies and Git history keep it.)
+- **Not read values** without the 256-bit key, which exists only as the 24 recovery words and as the wrapped copy on each set-up device.
+
+## What an attacker with a set-up device can do
+
+The device profile holds the key wrapped with the passphrase. Someone with the disk can guess the passphrase offline, one scrypt evaluation per guess. Disk encryption and a passphrase of four or more random words are the defence.
+
+## What an attacker who can modify the file can do
+
+- **Delete or roll back entries.** There is no signed manifest. Keep version history in the storage you use.
+- **Replace a value with one of their choosing.** Sealing needs only the public key, so anyone can produce a valid sealed value. An attacker cannot read the old value, but can substitute, for example, a database URL that points to their server.
+- **Not move a sealed value under another name.** The name is bound inside the ciphertext; the app reports the entry as damaged.
+- **Not silently replace the key.** The public key is pinned on each machine at unlock. The command refuses to seal to a different key, and the app locks if the header changes while it is open. Unlocking fails if the header's private key was not wrapped with the owner's passphrase.
+
+## The agent boundary
+
+`fox run` exists so an AI agent or a script can use a secret without the secret entering its context or its logs.
+
+What holds:
+
+- The command has no operation that returns a value. It returns names, lengths and dates.
+- Nothing is handed over silently. The window shows the command line and the entries requested, and the person allows it once, allows that exact command and set of entries from then on, or denies it.
+- Values travel from the app to the `fox` process over a local pipe and from there into the environment of the child process only.
+- `run` is refused while the vault is locked or **Agent access** is off. Every request is recorded with its command line.
+- Sealed values found in the child's output are replaced with `[NAME]`.
+
+What does not hold:
+
+- **A program that was allowed is trusted with what it received.** It can encode its output to avoid masking, or write the values to a file or the network. The prompt shows a command line, not what the program will do.
+- **The prompt can be answered by anything that controls the screen.** Malware running as the user can click.
+- The activity list lets the owner see what ran, allowed or denied.
+
+The boundary protects against accidental disclosure: a value pasted into a chat, echoed in a log, committed to a repository. It is not a sandbox. Keep agent access off when it is not needed.
+
+Planned: per-entry rules (which command, which host) and a mode where the app performs the HTTP request itself, so the value never enters a process the agent controls.
+
+## The local pipe
+
+Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and remote clients rejected. Other local users cannot send requests under the default pipe ACL. Unix: socket with mode `0600`.
+
+## The app
+
+- The webview runs under a Content-Security-Policy with no inline or evaluated scripts and no network access.
+- A value is sent to the webview only when the person presses **Show**. Copy is done on the Rust side.
+- Clipboard: excluded from Windows clipboard history and cloud sync, cleared after the configured time if unchanged.
+- The unlocked private key is held in process memory until lock, auto-lock or exit. Memory is not locked against swapping.
+- Malware running as the user while the vault is unlocked can read it. No password manager changes this.
+
+## Git sync
+
+Optional. The app runs the machine's `git` against one private repository.
+
+- The repository must refuse anonymous access; a public one is rejected at connection time.
+- The access token is passed to Git's credential helper and is not written to any file of this program.
+- Commit messages contain entry names. The repository host sees names, titles, usernames, URLs and the full history of ciphertexts.
+- History is permanent. If the passphrase is ever exposed, every past version can be opened; changing the passphrase does not re-encrypt history. Rotate the stored secrets themselves.
+- History also gives what the file alone lacks: a record of deletions and substitutions.
+
+## Recovery
+
+The recovery key is the raw age identity. Whoever holds it and the file can read everything. Store it offline, away from the file.
+
+## Reporting
+
+Open an issue for anything that is not sensitive. For a vulnerability, use GitHub's private security advisory on this repository.

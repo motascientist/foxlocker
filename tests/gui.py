@@ -1,0 +1,335 @@
+"""Drives the real window (WebView2 over its debugging port) against the
+real Rust side, with the window hidden. Windows only.
+
+    cargo build -p foxlocker && cargo build -p foxlocker-core --examples
+    python tests/gui.py
+"""
+import json, os, pathlib, socket, subprocess, sys, tempfile, time
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BIN = ROOT / "target" / "debug"
+PASS = "correct horse battery staple"
+
+tmp = pathlib.Path(tempfile.mkdtemp(prefix="fox-gui-"))
+vault = tmp / "vault.fox.env"
+home = tmp / "home"
+home.mkdir()
+(home / "config.json").write_text(json.dumps({"vault_path": str(vault), "lang": "en"}))
+subprocess.run([str(BIN / "examples" / "make_vault.exe"), str(vault), PASS], check=True)
+
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+
+env = {
+    **os.environ,
+    "FOX_HOME": str(home),
+    "FOX_PIPE": rf"\\.\pipe\foxlocker-gui-{os.getpid()}",
+    "FOX_DEV_HIDDEN": "1",
+    "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}",
+    "WEBVIEW2_USER_DATA_FOLDER": str(tmp / "webview"),
+}
+app = subprocess.Popen([str(BIN / "foxlocker.exe")], env=env)
+passed = 0
+
+
+def clipboard_available():
+    # Windows refuses the clipboard while the screen is locked.
+    import ctypes
+    user32 = ctypes.windll.user32
+    if user32.OpenClipboard(None):
+        user32.CloseClipboard()
+        return True
+    return False
+
+
+def until(predicate, seconds=10):
+    # The window's CSP forbids eval, so waiting is done from this side.
+    end = time.time() + seconds
+    while time.time() < end:
+        if predicate():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def check(label, condition, detail=""):
+    global passed
+    if not condition:
+        print(f"FAIL  {label}\n{detail}")
+        raise SystemExit(1)
+    passed += 1
+    print(f"ok    {label}")
+
+
+try:
+    with sync_playwright() as p:
+        browser = None
+        for _ in range(60):
+            try:
+                browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+                break
+            except Exception:
+                time.sleep(0.5)
+        check("the window exposes its debugging port", browser is not None)
+        page = browser.contexts[0].pages[0]
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        page.wait_for_selector("#pass", timeout=15000)
+        check("a vault on disk opens on the lock screen", True)
+
+        page.fill("#pass", "not the passphrase")
+        page.click("#ugo")
+        page.wait_for_selector("#lerr:has-text('Wrong')", timeout=15000)
+        check("a wrong passphrase is refused", True)
+
+        page.fill("#pass", PASS)
+        page.click("#ugo")
+        page.wait_for_selector("#list", timeout=15000)
+        check("the right passphrase unlocks", "The vault is empty" in page.inner_text("#list"))
+        keys = list((home / "keys").glob("*.key"))
+        check("the key moved from the file to this device", until(lambda: "#!identity" not in vault.read_text(encoding="utf-8")) and len(list((home / "keys").glob("*.key"))) == 1, str(keys))
+
+        page.click(".listhead [data-act=new]")
+        page.fill("#etitle", "Mail — support")
+        check("the script name follows the title", until(lambda: page.input_value("#ename") == "MAIL_SUPPORT"))
+        page.fill("#euser", "support@example.com")
+        page.fill("#eurl", "https://mail.example.com")
+        page.fill("#evalue", "hunter2-Example!")
+        page.fill("#enote", "spare key in the drawer")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".row[data-name=MAIL_SUPPORT]")
+        text = vault.read_text(encoding="utf-8")
+        check("saving writes a sealed line", "MAIL_SUPPORT=sealed:" in text and "hunter2" not in text, text[-400:])
+        check("readable fields are in the file", "#: user = support@example.com" in text)
+
+        check("the note is sealed too, and shown when the entry is open", "drawer" not in vault.read_text(encoding="utf-8") and until(lambda: "spare key in the drawer" in page.inner_text("#detail")))
+        check("the value starts hidden", "hunter2" not in page.inner_text("#detail"))
+        page.click("[data-act=reveal]")
+        check("show reveals the stored value", until(lambda: "hunter2-Example!" in page.inner_text("#detail")))
+
+        if clipboard_available():
+            page.click("[data-act=copy][data-field=value]")
+            # The "Saved." toast may still be on screen: wait for the one with the countdown.
+            page.wait_for_selector(".toast:has-text('30 s')")
+            check("copy answers with the countdown", True)
+            subprocess.run("echo off | clip", shell=True)
+        else:
+            print("skip  copy: the clipboard is unavailable (locked screen or remote session)")
+
+        page.click("[data-act=edit]")
+        page.click("[data-act=gen]")
+        until(lambda: len(page.input_value("#evalue")) == 24)
+        generated = page.input_value("#evalue")
+        page.fill("#ename", "MAIL_HELPDESK")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".row[data-name=MAIL_HELPDESK]")
+        page.click("[data-act=reveal]")
+        shown = until(lambda: generated in page.inner_text("#detail"))
+        check("the note survives an edit that did not touch it", until(lambda: "spare key in the drawer" in page.inner_text("#detail")))
+        check("rename plus generated value round-trips", shown and len(generated) == 24 and "MAIL_SUPPORT" not in vault.read_text(encoding="utf-8"))
+
+        page.click("[data-act=remove]")
+        page.wait_for_selector(".toast button")
+        page.click(".toast button")
+        page.wait_for_selector(".row[data-name=MAIL_HELPDESK]")
+        check("delete can be undone", "MAIL_HELPDESK" in vault.read_text(encoding="utf-8"))
+
+        page.click(".listhead [data-act=new]")
+        page.click("#ekind [data-kind=note]")
+        page.fill("#etitle", "Diary")
+        page.fill("#etext", "first line\nsecond line = not for the file")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".row[data-name=DIARY]")
+        text = vault.read_text(encoding="utf-8")
+        check("a note is sealed whole and marked by kind", "#: kind = note" in text and "DIARY=sealed:" in text and "second line" not in text)
+        page.click("[data-act=reveal]")
+        check("the note text comes back with its lines", until(lambda: "second line = not for the file" in page.inner_text("#detail")))
+        page.click("[data-act=edit]")
+        check("editing a note brings its text into the form", until(lambda: page.input_value("#etext") == "first line\nsecond line = not for the file"))
+        page.fill("#etext", "first line\nsecond line, edited")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".toast")
+        page.click("[data-act=reveal]")
+        check("the edited text is what gets stored", until(lambda: "second line, edited" in page.inner_text("#detail")))
+        check("the type filter starts on all types", page.input_value("select.kindsel") == "*" and page.locator("[data-act=kind]").count() == 0)
+        page.select_option("select.kindsel", "note")
+        check("filtering by type narrows the list", until(lambda: page.locator(".row").count() == 1))
+        page.select_option("select.kindsel", "*")
+
+        page.click(".listhead [data-act=new]")
+        page.click("#ekind [data-kind=token]")
+        page.fill("#etitle", "DNS API")
+        page.fill("#evalue", "tok_abc123")
+        page.fill("#eexpires", "2030-01-31")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".row[data-name=DNS_API]")
+        text = vault.read_text(encoding="utf-8")
+        page.click("[data-act=edit]")
+        page.fill("#eurl", "https://dash.cloudflare.com/profile/api-tokens")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".row[data-name=DNS_API] .avatar.brand")
+        check("an entry of a known service shows its mark, with no network", page.locator("#detail .avatar.brand use").get_attribute("href") == "#b-cloudflare" and page.locator("#b-cloudflare path").count() == 1)
+        text = vault.read_text(encoding="utf-8")
+        check("a token keeps its kind and expiry", "#: kind = token" in text and "#: expires = 2030-01-31" in text and "tok_abc" not in text)
+
+        # A program asks for a value: nothing is handed over without an answer here.
+        fox_env = {k: v for k, v in env.items() if not k.startswith("WEBVIEW2")}
+        ask_for = [str(BIN / "fox.exe"), "run", "--only", "DNS_API", "--", sys.executable, "-c", "import os; print('got', len(os.environ['DNS_API']))"]
+        def fox_run(decision):
+            proc = subprocess.Popen(ask_for, env=fox_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if decision:
+                page.wait_for_selector(".dialog", timeout=15000)
+                shown = page.inner_text(".dialog")
+                page.click(f".dialog [data-decision={decision}]")
+            else:
+                shown = ""
+            out, err = proc.communicate(timeout=40)
+            return proc.returncode, out, err, shown
+        page.click(".rail [data-act=toggleAgent]")
+        page.wait_for_selector(".rail .switch[aria-checked=true]")
+        code, out, err, shown = fox_run("deny")
+        check("the window shows the command and the entries it wants", "DNS_API" in shown and "print(" in shown, shown)
+        check("denying hands nothing over", code != 0 and "denied" in err and "got" not in out, out + err)
+        code, out, err, shown = fox_run("once")
+        check("allowing once hands the value over", code == 0 and "got 10" in out, out + err)
+        code, out, err, shown = fox_run("always")
+        check("always allow works for this run", code == 0 and "got 10" in out, out + err)
+        code, out, err, shown = fox_run(None)
+        check("and the same command is not asked again", code == 0 and "got 10" in out and page.locator(".dialog").count() == 0, out + err)
+
+        # The file changes outside the window while an entry is open.
+        dotenv = tmp / "from-outside.env"
+        dotenv.write_text("# from the dns panel\nDNS_API=tok_abc123\n", encoding="utf-8")
+        done = subprocess.run([str(BIN / "fox.exe"), "import", str(dotenv), "--replace"], env=fox_env, capture_output=True, text=True)
+        check("fox import seals the comment as the note", "1 with a note" in done.stdout and "dns panel" not in vault.read_text(encoding="utf-8"), done.stdout + done.stderr)
+
+        page.click("[data-act=newFolder]")
+        page.fill("#foldername", "Secret diary")
+        page.press("#foldername", "Enter")
+        page.wait_for_selector(".nav[data-group='Secret diary']")
+        check("a note written from outside shows up in the open entry", until(lambda: "from the dns panel" in page.inner_text("#detail")), page.inner_text("#detail"))
+        check("a folder exists while still empty", "#!folder Secret diary" in vault.read_text(encoding="utf-8") and "Secret diary" in page.inner_text("#list"))
+        page.click("#list [data-act=new]")
+        check("a new entry starts in the open folder", page.input_value("#egroup") == "Secret diary")
+        page.click("#ekind [data-kind=note]")
+        page.fill("#etitle", "Day one")
+        page.fill("#etext", "dear diary")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".row[data-name=DAY_ONE]")
+        check("the folder shows only its entries", page.locator(".row").count() == 1)
+        page.click("[data-act=edit]")
+        options = page.locator("#egroup option").all_inner_texts()
+        check("the folder field lists every folder at once", "Secret diary" in options and "No folder" in options, str(options))
+        page.select_option("#egroup", "")
+        page.click("[data-act=saveItem]")
+        check("an entry can be moved out of its folder", until(lambda: "## Secret diary" not in vault.read_text(encoding="utf-8")))
+        page.click(".nav[data-group='*']")
+        page.click(".row[data-name=DAY_ONE]")
+        page.click("[data-act=edit]")
+        page.select_option("#egroup", "Secret diary")
+        page.click("[data-act=saveItem]")
+        check("and moved back in", until(lambda: "## Secret diary" in vault.read_text(encoding="utf-8")))
+        page.click(".nav[data-group='Secret diary']")
+        page.click("[data-act=renameFolder]")
+        page.fill("#folderrename", "Journal")
+        page.press("#folderrename", "Enter")
+        page.wait_for_selector(".nav[data-group='Journal']")
+        text = vault.read_text(encoding="utf-8")
+        check("renaming moves the entries along", "## Journal" in text and "Secret diary" not in text)
+        page.click("[data-act=deleteFolder]")
+        check("deleting a folder keeps its entries", until(lambda: page.locator(".row[data-name=DAY_ONE]").count() == 1) and "Journal" not in vault.read_text(encoding="utf-8"))
+        check("the toggle for values that are not secrets is gone", page.locator("[data-act=toggleSecret]").count() == 0)
+
+        page.click("[data-act=settings]")
+        page.click("[data-act=showRecoveryAsk]")
+        page.fill("#pcur", PASS)
+        page.click("[data-act=showRecovery]")
+        page.wait_for_selector(".words li", timeout=15000)
+        check("the recovery key is shown as 24 words", page.locator(".words li").count() == 24)
+        words = page.get_attribute("#kit", "data-words")
+        page.click(".sheet [data-act=settings]")
+        page.click("[data-act=showChangePass]")
+        page.click(".sheet [data-act=suggestPass]")
+        check("a suggested passphrase has six words", until(lambda: len(page.input_value("#p1").split()) == 6))
+        page.click(".sheet [data-act=closeSheet]")
+
+        page.click("[data-act=lock]")
+        page.wait_for_selector("#pass")
+        check("lock returns to the passphrase", True)
+
+        # The same file on a computer that was never set up: remove this device's key.
+        for key_file in (home / "keys").glob("*.key"):
+            key_file.rename(key_file.with_suffix(".away"))
+        # A computer that was never set up starts the app fresh.
+        browser.close()
+        app.kill()
+        app.wait()
+        app = subprocess.Popen([str(BIN / "foxlocker.exe")], env=env)
+        browser = None
+        for _ in range(60):
+            try:
+                browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+                break
+            except Exception:
+                time.sleep(0.5)
+        page = browser.contexts[0].pages[0]
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.wait_for_selector("#rkey", timeout=15000)
+        check("without the device key, the passphrase is not even asked", page.locator("#pass").count() == 0 and "New computer" in page.inner_text("body"))
+        page.fill("#rkey", words)
+        page.fill("#r1", "passphrase of the second computer")
+        page.fill("#r2", "passphrase of the second computer")
+        page.click("[data-act=recover]")
+        page.wait_for_selector(".row[data-name=DAY_ONE]", timeout=20000)
+        check("the 24 words set the new computer up and open the vault", "#!identity" not in vault.read_text(encoding="utf-8"))
+        page.click("[data-act=lock]")
+        page.wait_for_selector("#pass")
+        page.fill("#pass", "passphrase of the second computer")
+        page.click("#ugo")
+        page.wait_for_selector("#list .row", timeout=15000)
+        check("from then on, its own passphrase is enough", True)
+
+        # A key wrapped at a heavier cost opens, and is made lighter beside the open vault.
+        def key_cost():
+            import base64, re
+            raw = next((home / "keys").glob("*.key")).read_bytes()
+            found = re.search(rb"-> scrypt \S+ (\d+)", base64.b64decode(raw + b"=" * (-len(raw) % 4)))
+            return int(found.group(1)) if found else None
+
+        browser.close()
+        app.kill()
+        app.wait()
+        subprocess.run([str(BIN / "examples" / "heavy_key.exe"), str(vault), "passphrase of the second computer", "19"], check=True, env=env)
+        check("the test key was made heavy", key_cost() == 19, str(key_cost()))
+        app = subprocess.Popen([str(BIN / "foxlocker.exe")], env=env)
+        browser = None
+        for _ in range(60):
+            try:
+                browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+                break
+            except Exception:
+                time.sleep(0.5)
+        page = browser.contexts[0].pages[0]
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.wait_for_selector("#pass", timeout=15000)
+        check("the lock screen shows the chained crest", page.locator(".crest .ring .lk").count() == 54)
+        page.fill("#pass", "passphrase of the second computer")
+        page.click("#ugo")
+        page.wait_for_selector("#list .row", timeout=30000)
+        check("a heavy key still opens the vault", True)
+        check("and is wrapped again at the standard cost", until(lambda: key_cost() == 18, 40), str(key_cost()))
+        page.click("[data-act=lock]")
+        page.wait_for_selector("#pass")
+        page.fill("#pass", "passphrase of the second computer")
+        page.click("#ugo")
+        page.wait_for_selector("#list .row", timeout=20000)
+        check("the lighter key opens with the same passphrase", True)
+        check("no script errors in the window", not errors, "\n".join(errors))
+finally:
+    app.kill()
+    app.wait()
+
+print(f"\n{passed} checks passed")

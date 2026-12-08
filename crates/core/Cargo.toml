@@ -1,0 +1,22 @@
+[package]
+name = "foxlocker-core"
+description = "Vault format and cryptography for FoxLocker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+age = "0.13"
+age-core = "0.13"
+bech32 = "0.12"
+bip39 = { version = "2", features = ["portuguese"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dirs = "6"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

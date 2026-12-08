@@ -1,0 +1,7 @@
+target/
+node_modules/
+app/src-tauri/gen/
+*.fox-tmp
+# Vaults and screenshots made while developing never go to the repository.
+*.env
+_out/

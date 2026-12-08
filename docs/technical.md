@@ -1,0 +1,93 @@
+# FoxLocker: technical notes
+
+[← Back to the guide](../README.md) · [Português](technical.pt-BR.md)
+
+How FoxLocker is built, for people who want to check it, script it or compile it. Using the app needs none of this.
+
+## Design
+
+- **One file.** `vault.fox.env` is a dotenv-shaped text file. Without the key it is ciphertext.
+- **Sealed per value.** Each value is encrypted with [age](https://age-encryption.org) to a post-quantum hybrid key (ML-KEM-768 + X25519).
+- **The key does not travel.** The file carries only the public key. Each computer keeps the private key in its own profile, wrapped with that computer's passphrase. A copy of the file gives an attacker nothing to guess against.
+- **24 recovery words.** The key written as a BIP-39 phrase. Asked once on every new computer, and if the passphrase is forgotten.
+- **Readable structure.** Entry names, titles, usernames and folders are plain text. A person or an agent can review a diff or reorganise the file without unlocking anything.
+- **Use without reading.** `fox run --only NAME -- <command>` hands values to a program, after you allow it in the window. The command cannot print a secret.
+- **No server, no account.** Without sync the app makes no connections. With sync, the only traffic is `git` to your own repository.
+
+## GitHub sync
+
+Needs [Git](https://git-scm.com) installed on the computer.
+
+1. Create an **empty private repository** on GitHub.
+2. In the app: **Settings → GitHub sync** (or **Use a GitHub repository** on the first screen).
+3. Type `owner/name`. Leave the token empty if Git on this computer already reaches GitHub; otherwise paste a token (classic: scope `repo`; fine-grained: *Contents, read and write*, for that repository only).
+
+From then on every change is a commit, pushed in the background. Public repositories are refused. The token goes to the system credential store, not to a file.
+
+| Connect | Settings |
+|---|---|
+| ![GitHub](en/github.png) | ![Settings](en/settings.png) |
+
+## Scripts and AI agents
+
+`fox.exe` is a separate download, next to the app on the [release page](https://github.com/motascientist/foxlocker/releases/latest). It talks to the running app; the values never reach the terminal.
+
+```
+fox ls                          names and descriptions, never values
+fox run --only A,B -- python job.py   run with entries A and B in the environment
+fox run --all -- ./deploy             run with every entry except notes
+fox set API_KEY --generate      create or rotate a random value (works locked)
+fox set API_KEY                 open the app so a person types the value
+fox import .env --group API     seal every KEY=VALUE of a dotenv file
+fox check API_KEY               filled? length and date
+fox status                      app running, unlocked, agent access on
+```
+
+`run` works while the app is unlocked and **Agent access** is on. Before a command receives anything, the window shows the command line and the entries it asks for: **Allow once**, **Always allow this command** or **Deny**. Each use is listed under **Activity**. Values that show up in the program's output are replaced with `[NAME]`.
+
+| Approval | Activity |
+|---|---|
+| ![Approval](en/approve.png) | ![Activity](en/activity.png) |
+
+[AGENTS.md](../AGENTS.md) has instructions to paste into an agent's context.
+
+## The file
+
+```
+#!foxlocker 1
+#!recipient age1pq1…
+#!folder Infrastructure
+
+## Infrastructure
+
+#: kind = token
+#: title = DNS provider API
+#: expires = 2027-06-30
+#: updated = 2026-12-07T18:02:11Z
+DNS_API_TOKEN=sealed:YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IG1sa2VtNzY4eDI1NTE5…
+```
+
+The values are standard age ciphertexts (base64, unpadded) holding `{"n": name, "v": value}`. The 24 words are the BIP-39 form of the 32-byte age identity. Opening a vault with the reference `age` tool instead of this app follows from that, but has not been verified yet.
+
+## Security
+
+Version 0.1. Windows is the tested platform. **The code has not had an independent security review.** Read [SECURITY.md](../SECURITY.md) for what the design protects and what it does not, before trusting it with anything that matters.
+
+## Build
+
+Requires Rust and Node.js.
+
+```
+npm install
+npm run build                           # desktop app -> target/release/foxlocker
+cargo build --release -p foxlocker-cli  # command     -> target/release/fox
+```
+
+Tests:
+
+```
+cargo test -p foxlocker-core -p foxlocker-cli
+cargo build -p foxlocker -p foxlocker-cli && cargo build -p foxlocker-core --examples
+python tests/e2e.py     # command <-> app, hidden window
+python tests/gui.py     # the real window over the WebView2 debugging port (Windows)
+```

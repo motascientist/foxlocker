@@ -1,0 +1,16 @@
+{
+  "name": "foxlocker",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "brands": "node tools/brands.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "simple-icons": "^16.40.0"
+  }
+}
