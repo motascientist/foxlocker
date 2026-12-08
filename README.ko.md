@@ -1,0 +1,174 @@
+# FoxLocker
+
+<p>
+<a href="README.md"><img src="docs/flags/us.svg" width="18" alt=""> English</a> ·
+<a href="README.pt-BR.md"><img src="docs/flags/br.svg" width="18" alt=""> Português</a> ·
+<a href="README.es.md"><img src="docs/flags/es.svg" width="18" alt=""> Español</a> ·
+<a href="README.fr.md"><img src="docs/flags/fr.svg" width="18" alt=""> Français</a> ·
+<a href="README.de.md"><img src="docs/flags/de.svg" width="18" alt=""> Deutsch</a> ·
+<a href="README.ru.md"><img src="docs/flags/ru.svg" width="18" alt=""> Русский</a> ·
+<a href="README.zh-CN.md"><img src="docs/flags/cn.svg" width="18" alt=""> 简体中文</a> ·
+<a href="README.ja.md"><img src="docs/flags/jp.svg" width="18" alt=""> 日本語</a> ·
+<img src="docs/flags/kr.svg" width="18" alt=""> <b>한국어</b>
+</p>
+
+내 컴퓨터 안에서 동작하는 비밀번호 관리자입니다. 계정도, 구독도 없고, 어디로도 아무것도 보내지 않습니다.
+
+![FoxLocker](docs/en/main.png)
+
+> 앱 화면은 영어와 포르투갈어로만 제공됩니다. 아래의 버튼 이름은 화면에 보이는 그대로 영어로 적었습니다.
+
+## 무엇을 얻나요
+
+- **암호 문구 하나로 모두 엽니다.** 문장 하나만 기억하면 됩니다. 나머지 비밀번호는 FoxLocker가 보관합니다.
+- **비밀번호는 내 손에 남습니다.** 내 컴퓨터의 잠긴 파일에 저장됩니다. FoxLocker 서버는 없고, 만들 계정도 없습니다.
+- **종이 백업.** FoxLocker가 24개 단어를 보여 주면 종이에 적어 둡니다. 컴퓨터가 고장 나거나 암호 문구를 잊어도 이 단어로 전부 되찾을 수 있습니다.
+- **무료.** 요금제도 광고도 없습니다. 코드는 공개되어 있습니다.
+
+## 내려받기
+
+1. **[Windows용 FoxLocker 내려받기](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)** 를 클릭합니다.
+2. 내려받은 파일을 엽니다. 설치할 것은 없습니다.
+3. 처음 열 때 Windows가 파란 경고를 보여 줍니다. 새 앱이고 Microsoft에 등록되어 있지 않기 때문입니다. **추가 정보** 를 클릭한 다음 **실행** 을 클릭합니다.
+
+Windows 10과 11에서 동작합니다.
+
+## 처음 사용할 때: 약 5분
+
+![처음 사용할 때: 약 5분](docs/ko/guide-first-time.png)
+
+### 1. FoxLocker 열기
+
+위에서 설명한 대로 내려받아 엽니다.
+
+### 2. **Create a vault**(보관함 만들기) 클릭
+
+보관함은 비밀번호를 담아 둘 잠긴 파일입니다.
+
+![**Create a vault**(보관함 만들기) 클릭](docs/en/welcome.png)
+
+### 3. 저장 위치와 암호 문구 정하기
+
+1. **Choose where to save** 를 클릭하고 폴더를 고릅니다. 문서 폴더면 충분합니다.
+2. 암호 문구(*Passphrase*)를 입력합니다. 기억할 수 있는 단어 몇 개입니다. **Suggest** 를 누르면 무작위 단어 6개를 골라 줍니다.
+3. 한 번 더 입력하고 **Create vault** 를 클릭합니다.
+
+암호 문구는 매일 입력하는 유일한 것입니다. 누구도 대신 재설정해 줄 수 없으니, 잊지 않을 것으로 정하세요.
+
+![저장 위치와 암호 문구 정하기](docs/en/create.png)
+
+### 4. 24개 단어를 종이에 적기
+
+FoxLocker가 24개 단어를 한 번만 보여 줍니다. 순서대로 종이에 적고, 그 종이를 컴퓨터와 떨어진 안전한 곳에 보관하세요. 그런 다음 **I wrote the words down and stored them** 에 체크합니다.
+
+이 단어는 두 가지 경우에 필요합니다. 새 컴퓨터에서 쓸 때와 암호 문구를 잊었을 때입니다.
+
+![24개 단어를 종이에 적기](docs/en/recovery-words.png)
+
+### 5. 첫 비밀번호 저장하기
+
+1. **New** 를 클릭합니다.
+2. **Title**(제목, 예: "이메일"), **Username**(사용자 이름), **Password**(비밀번호)를 입력합니다. **Generate** 를 누르면 강력한 비밀번호를 만들어 줍니다.
+3. **Save** 를 클릭합니다.
+
+같은 양식으로 두 가지를 더 저장할 수 있으며, 위쪽에서 고릅니다. **API token** 과, 어떤 내용이든 적을 수 있는 비공개 글인 **Secure note** 입니다.
+
+![첫 비밀번호 저장하기](docs/en/new.png)
+
+## 매일 사용할 때
+
+![매일 사용할 때](docs/ko/guide-every-day.png)
+
+1. **FoxLocker를 열고 암호 문구를 입력합니다.** 사슬이 1초쯤 돌고 보관함이 열립니다.
+2. **항목을 찾습니다.** **Search** 에 이름의 일부를 입력하고 항목을 클릭합니다.
+3. **비밀번호 옆의 복사 아이콘을 클릭합니다.** 눈 아이콘을 누르면 비밀번호가 30초 동안 화면에 보입니다.
+4. **필요한 곳에 붙여 넣습니다**(Ctrl+V).
+
+FoxLocker는 복사한 비밀번호를 30초 뒤에 지우고, 5분 동안 쓰지 않으면 스스로 잠깁니다. 두 시간 모두 **Settings** 에서 바꿀 수 있습니다.
+
+| 잠금 화면 | 비밀번호를 표시한 항목 |
+|---|---|
+| ![잠금 화면](docs/en/lock.png) | ![비밀번호를 표시한 항목](docs/en/revealed.png) |
+
+정리하려면 왼쪽 열의 **New folder** 를 클릭합니다. 항목을 옮기려면 **Edit** 를 클릭하고 다른 폴더를 고릅니다.
+
+## 사본을 안전한 곳에 보관하기
+
+보관함은 파일 하나입니다. 컴퓨터가 고장 났는데 그 파일의 사본이 없으면 비밀번호는 사라집니다. 다음 중 하나를 고르세요.
+
+| 어디에 | 방법 |
+|---|---|
+| **클라우드 폴더**(가장 간단) | 보관함을 만들 때 Google Drive, OneDrive 또는 Dropbox 폴더 안에 저장합니다. 파일은 잠겨 있으므로 클라우드 서비스는 비밀번호를 읽을 수 없습니다. |
+| **USB 메모리** | 가끔 보관함 파일을 복사해 둡니다. |
+| **GitHub**(자동, 이미 쓰는 사람용) | 빈 **비공개** 저장소를 만듭니다. FoxLocker에서 **Settings → GitHub sync** 를 열고 `사용자/저장소` 를 입력한 뒤 **Connect** 를 클릭합니다. 그 뒤로는 바뀔 때마다 알아서 저장됩니다. Git이 설치되어 있어야 하며, 자세한 내용은 [기술 문서](docs/technical.md#github-sync)(영어)에 있습니다. |
+
+이미 다른 곳에 보관함을 만들었나요? FoxLocker를 닫고 파일을 클라우드 폴더로 옮긴 다음 FoxLocker를 다시 엽니다. **Vault not found** 라고 나오면 **Open another vault** 를 클릭하고 파일을 고릅니다.
+
+## 새 컴퓨터
+
+![새 컴퓨터](docs/ko/guide-new-computer.png)
+
+1. **새 컴퓨터에 FoxLocker를 내려받아 엽니다.**
+2. **보관함이 어디 있는지 알려 줍니다.**
+   - GitHub에 있을 때: **Use a GitHub repository** 를 클릭하고 `사용자/저장소` 를 입력해 연결합니다.
+   - 클라우드 폴더나 USB 메모리에 있을 때: **Open an existing vault** 를 클릭하고 파일을 고릅니다.
+3. **종이에 적은 24개 단어를 입력합니다.** FoxLocker에 **New computer** 라는 화면이 나옵니다.
+4. **이 컴퓨터의 암호 문구를 정하고** **Set up this computer** 를 클릭합니다.
+
+이전 컴퓨터의 암호 문구는 새 컴퓨터에서 통하지 않으며, 이는 의도된 것입니다. 종이가 없는 사람에게 파일 사본은 아무 쓸모가 없습니다.
+
+![새 컴퓨터](docs/en/new-computer.png)
+
+## AI 에이전트와 함께
+
+FoxLocker를 쓰면 Claude Code 같은 AI 에이전트가 비밀번호나 토큰을 한 번도 보지 않고 사용할 수 있습니다. 에이전트가 요청하고, **사용자가 버튼을 눌러 허용하면**, 값은 그것이 필요한 프로그램으로 바로 전달됩니다.
+
+![AI 에이전트와 함께](docs/ko/guide-agent.png)
+
+1. **[`fox.exe`](https://github.com/motascientist/foxlocker/releases/latest/download/fox.exe) 를 내려받아** 에이전트의 터미널이 닿는 폴더, 예를 들어 프로젝트 옆에 저장합니다. 에이전트가 요청할 때 쓰는 작은 명령입니다.
+2. **Agent access 를 켭니다.** FoxLocker 왼쪽 열 맨 아래의 스위치이며, 처음에는 꺼져 있습니다.
+3. **요청하는 방법을 에이전트에게 알려 줍니다.** [AGENTS.md](AGENTS.md)(영어)의 내용을 에이전트 지침에 붙여 넣습니다.
+4. **에이전트가 비밀 값을 필요로 하면 FoxLocker가 창을 띄웁니다.** 실행하려는 명령과 요청한 항목이 표시됩니다. **Allow once**(한 번 허용)를 클릭합니다. **Always allow this command** 는 같은 명령에 대해 다시 묻지 않고, **Deny** 는 아무것도 넘겨주지 않습니다.
+5. **명령이 그 값으로 실행됩니다.** 에이전트 쪽에는 비밀 값이 나타나지 않습니다. 프로그램이 출력하더라도 `[NAME]` 으로 표시됩니다.
+
+이 버튼이 있는 이유: 화면 앞의 사람이 허락하지 않으면 보관함에서 아무것도 나가지 않습니다. 에이전트는 항목의 이름만 볼 수 있고 값은 볼 수 없습니다. 2분 안에 아무도 답하지 않으면 요청은 거부되며, 모든 요청은 **Activity** 에 기록됩니다.
+
+![AI 에이전트와 함께](docs/en/approve.png)
+
+FoxLocker가 열려 있고 잠금이 해제되어 있어야 합니다. 에이전트가 쓸 수 있는 명령은 [기술 문서](docs/technical.md#scripts-and-ai-agents)(영어)에 있습니다.
+
+## 문제가 생겼을 때
+
+| 무슨 일이 있었나요 | 이렇게 하세요 |
+|---|---|
+| 암호 문구를 잊었습니다 | 잠금 화면에서 **Use the recovery words** 를 클릭하고, 24개 단어를 입력한 뒤 새 암호 문구를 정합니다. |
+| 컴퓨터가 고장 났거나 도난당했습니다 | 보관함 파일의 사본으로 **새 컴퓨터** 의 순서를 따릅니다. 이전 컴퓨터를 가진 사람도 무엇이든 열려면 여전히 내 암호 문구가 필요합니다. |
+| 24개 단어를 적은 종이를 잃어버렸습니다 | 아직 보관함을 열 수 있을 때 **Settings → Show the recovery words** 로 가서 다시 적어 둡니다. |
+| 암호 문구**와** 24개 단어를 모두 잃어버렸습니다 | 보관함은 나도, 다른 누구도 열 수 없습니다. 뒷문도 없고 연락할 곳도 없습니다. |
+| Windows가 파일이 위험할 수 있다고 합니다 | 제작자가 인증서를 사지 않은 새 앱에는 언제나 그렇게 표시됩니다. **추가 정보** 를 클릭한 다음 **실행** 을 클릭합니다. |
+| 사슬 효과와 소리를 원하지 않습니다 | **Settings → When the vault opens** 에서 **Chains, no sound** 또는 **Nothing** 을 고릅니다. |
+
+## 자주 묻는 질문
+
+**안전한가요?**
+비밀번호는 저장되기 전에 내 컴퓨터에서 하나씩 암호화되며, 파일을 여는 키는 파일 안에 저장되지 않습니다. 코드는 공개되어 있어 누구나 확인할 수 있습니다. 아직 독립적인 보안 업체의 검토는 받지 않았습니다. 자세한 내용은 [SECURITY.md](SECURITY.md)(영어)에 있습니다.
+
+**인터넷이 필요한가요?**
+아니요. GitHub 사본을 켜지 않는 한 FoxLocker는 어디에도 연결하지 않습니다.
+
+**브라우저에 비밀번호를 대신 입력해 주나요?**
+아니요. FoxLocker에서 비밀번호를 복사해 웹사이트에 붙여 넣습니다.
+
+**휴대폰이나 Mac에서 쓸 수 있나요?**
+아직은 아닙니다. Windows 전용입니다.
+
+**비용은 얼마인가요?**
+없습니다.
+
+## 개발자용
+
+기술적인 내용은 [docs/technical.md](docs/technical.md)(영어)에 있습니다. 파일 형식, 암호화, 모든 `fox` 명령, 앱을 빌드하는 방법입니다. 보안 모델은 [SECURITY.md](SECURITY.md)에 있습니다.
+
+## 라이선스
+
+MIT. 글꼴: Instrument Sans, JetBrains Mono(SIL OFL). 아이콘: Lucide(ISC). 국기: flag-icons(MIT). 브랜드 마크: Simple Icons(CC0). 각 소유자의 상표이며 항목을 구별하기 위해서만 표시합니다.

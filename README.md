@@ -1,6 +1,16 @@
 # FoxLocker
 
-**English** · [Português](README.pt-BR.md)
+<p>
+<img src="docs/flags/us.svg" width="18" alt=""> <b>English</b> ·
+<a href="README.pt-BR.md"><img src="docs/flags/br.svg" width="18" alt=""> Português</a> ·
+<a href="README.es.md"><img src="docs/flags/es.svg" width="18" alt=""> Español</a> ·
+<a href="README.fr.md"><img src="docs/flags/fr.svg" width="18" alt=""> Français</a> ·
+<a href="README.de.md"><img src="docs/flags/de.svg" width="18" alt=""> Deutsch</a> ·
+<a href="README.ru.md"><img src="docs/flags/ru.svg" width="18" alt=""> Русский</a> ·
+<a href="README.zh-CN.md"><img src="docs/flags/cn.svg" width="18" alt=""> 简体中文</a> ·
+<a href="README.ja.md"><img src="docs/flags/jp.svg" width="18" alt=""> 日本語</a> ·
+<a href="README.ko.md"><img src="docs/flags/kr.svg" width="18" alt=""> 한국어</a>
+</p>
 
 A password manager that lives on your own computer. No account, no subscription, nothing sent to anyone.
 
@@ -23,7 +33,7 @@ Works on Windows 10 and 11.
 
 ## First time: about 5 minutes
 
-![First time: download and open, create a vault, choose a passphrase, write the 24 words on paper, save your first password](docs/en/guide-first-time.png)
+![First time: about 5 minutes](docs/en/guide-first-time.png)
 
 ### 1. Open FoxLocker
 
@@ -33,7 +43,7 @@ Download it and open it, as described above.
 
 The vault is the locked file that will hold your passwords.
 
-![The first screen, with the Create a vault button](docs/en/welcome.png)
+![Click **Create a vault**](docs/en/welcome.png)
 
 ### 3. Choose where to save it and a passphrase
 
@@ -43,7 +53,7 @@ The vault is the locked file that will hold your passwords.
 
 The passphrase is the one thing you will type every day. Nobody can reset it for you, so choose something you will not forget.
 
-![New vault: where to save and the passphrase](docs/en/create.png)
+![Choose where to save it and a passphrase](docs/en/create.png)
 
 ### 4. Write the 24 words on paper
 
@@ -51,7 +61,7 @@ FoxLocker shows 24 words, only once. Write them on paper, in order, and keep the
 
 You will need them in two situations: on a new computer, and if you forget the passphrase.
 
-![The 24 recovery words](docs/en/recovery-words.png)
+![Write the 24 words on paper](docs/en/recovery-words.png)
 
 ### 5. Save your first password
 
@@ -61,11 +71,11 @@ You will need them in two situations: on a new computer, and if you forget the p
 
 The same form saves two other things, chosen at the top: an **API token** and a **Secure note**, which is any private text.
 
-![New entry](docs/en/new.png)
+![Save your first password](docs/en/new.png)
 
 ## Every day
 
-![Every day: open and type the passphrase, find the entry, click copy, paste](docs/en/guide-every-day.png)
+![Every day](docs/en/guide-every-day.png)
 
 1. **Open FoxLocker and type your passphrase.** The chains turn for about a second and the vault opens.
 2. **Find the entry.** Type part of its name in **Search** and click it.
@@ -76,7 +86,7 @@ FoxLocker clears the copied password after 30 seconds and locks itself after 5 m
 
 | The lock screen | An entry, with the password shown |
 |---|---|
-| ![Lock screen](docs/en/lock.png) | ![An entry](docs/en/revealed.png) |
+| ![The lock screen](docs/en/lock.png) | ![An entry, with the password shown](docs/en/revealed.png) |
 
 To keep things tidy, click **New folder** in the left column. To move an entry, click **Edit** and pick another folder.
 
@@ -94,7 +104,7 @@ Did you already create the vault somewhere else? Close FoxLocker, move the file 
 
 ## A new computer
 
-![New computer: download, tell where the vault file is, type the 24 words, choose a passphrase for this computer](docs/en/guide-new-computer.png)
+![A new computer](docs/en/guide-new-computer.png)
 
 1. **Download FoxLocker on the new computer and open it.**
 2. **Tell it where your vault is.**
@@ -105,7 +115,25 @@ Did you already create the vault somewhere else? Close FoxLocker, move the file 
 
 The passphrase of the old computer does not work on the new one, on purpose: a copy of your file is useless to anyone who does not have the paper.
 
-![The New computer screen](docs/en/new-computer.png)
+![A new computer](docs/en/new-computer.png)
+
+## With an AI agent
+
+FoxLocker can let an AI agent, such as Claude Code, use a password or a token without ever seeing it. The agent asks, **you click a button to allow it**, and the value goes straight to the program that needs it.
+
+![With an AI agent](docs/en/guide-agent.png)
+
+1. **Download [`fox.exe`](https://github.com/motascientist/foxlocker/releases/latest/download/fox.exe)** and save it in a folder the agent's terminal can reach, for example next to your project. It is the small command the agent uses to ask.
+2. **Turn on Agent access**, the switch at the bottom of the left column in FoxLocker. It starts off.
+3. **Tell the agent how to ask.** Paste the text of [AGENTS.md](AGENTS.md) into the agent's instructions.
+4. **When the agent needs a secret, FoxLocker shows a window** with the command it wants to run and the entries it asks for. Click **Allow once**. **Always allow this command** stops asking for that same command, and **Deny** hands nothing over.
+5. **The command runs with the value.** On the agent's side the secret never appears: if the program prints it, it shows as `[NAME]`.
+
+Why the button exists: nothing leaves the vault unless a person at the screen says yes. The agent can see the names of your entries, never their values. If nobody answers within two minutes the request is denied, and every request is listed under **Activity**.
+
+![With an AI agent](docs/en/approve.png)
+
+FoxLocker has to be open and unlocked. The commands the agent can use are in the [technical notes](docs/technical.md#scripts-and-ai-agents).
 
 ## If something goes wrong
 
@@ -135,10 +163,10 @@ Not yet. Windows only.
 **What does it cost?**
 Nothing.
 
-## For developers and AI agents
+## For developers
 
-The technical side is in [docs/technical.md](docs/technical.md): the file format, the encryption, the `fox` command that lets scripts and AI agents use a secret without reading it, and how to build the app. The security model is in [SECURITY.md](SECURITY.md), and [AGENTS.md](AGENTS.md) has instructions to paste into an agent's context.
+The technical side is in [docs/technical.md](docs/technical.md): the file format, the encryption, every `fox` command and how to build the app. The security model is in [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT. Fonts: Instrument Sans and JetBrains Mono (SIL OFL). Icons: Lucide (ISC). Brand marks: Simple Icons (CC0); they are trademarks of their owners and are shown only to identify entries.
+MIT. Fonts: Instrument Sans and JetBrains Mono (SIL OFL). Icons: Lucide (ISC). Flags: flag-icons (MIT). Brand marks: Simple Icons (CC0); they are trademarks of their owners and are shown only to identify entries.

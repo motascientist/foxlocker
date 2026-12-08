@@ -1,6 +1,16 @@
 # FoxLocker
 
-[English](README.md) · **Português**
+<p>
+<a href="README.md"><img src="docs/flags/us.svg" width="18" alt=""> English</a> ·
+<img src="docs/flags/br.svg" width="18" alt=""> <b>Português</b> ·
+<a href="README.es.md"><img src="docs/flags/es.svg" width="18" alt=""> Español</a> ·
+<a href="README.fr.md"><img src="docs/flags/fr.svg" width="18" alt=""> Français</a> ·
+<a href="README.de.md"><img src="docs/flags/de.svg" width="18" alt=""> Deutsch</a> ·
+<a href="README.ru.md"><img src="docs/flags/ru.svg" width="18" alt=""> Русский</a> ·
+<a href="README.zh-CN.md"><img src="docs/flags/cn.svg" width="18" alt=""> 简体中文</a> ·
+<a href="README.ja.md"><img src="docs/flags/jp.svg" width="18" alt=""> 日本語</a> ·
+<a href="README.ko.md"><img src="docs/flags/kr.svg" width="18" alt=""> 한국어</a>
+</p>
 
 Um gerenciador de senhas que mora no seu computador. Sem conta, sem assinatura, nada enviado a ninguém.
 
@@ -23,7 +33,7 @@ Funciona no Windows 10 e no 11.
 
 ## Primeira vez: cerca de 5 minutos
 
-![Primeira vez: baixar e abrir, criar o cofre, escolher a frase-mestra, anotar as 24 palavras no papel, guardar a primeira senha](docs/pt/guide-first-time.png)
+![Primeira vez: cerca de 5 minutos](docs/pt/guide-first-time.png)
 
 ### 1. Abra o FoxLocker
 
@@ -33,7 +43,7 @@ Baixe e abra, como descrito acima.
 
 O cofre é o arquivo trancado que vai guardar as suas senhas.
 
-![A primeira tela, com o botão Criar cofre](docs/pt/welcome.png)
+![Clique em **Criar cofre**](docs/pt/welcome.png)
 
 ### 3. Escolha onde salvar e a frase-mestra
 
@@ -43,7 +53,7 @@ O cofre é o arquivo trancado que vai guardar as suas senhas.
 
 A frase-mestra é a única coisa que você vai digitar todo dia. Ninguém consegue redefini-la para você, então escolha algo que não vá esquecer.
 
-![Novo cofre: onde salvar e a frase-mestra](docs/pt/create.png)
+![Escolha onde salvar e a frase-mestra](docs/pt/create.png)
 
 ### 4. Anote as 24 palavras no papel
 
@@ -51,7 +61,7 @@ O FoxLocker mostra 24 palavras, uma única vez. Anote no papel, na ordem, e guar
 
 Você vai precisar delas em duas situações: num computador novo e se esquecer a frase-mestra.
 
-![As 24 palavras de recuperação](docs/pt/recovery-words.png)
+![Anote as 24 palavras no papel](docs/pt/recovery-words.png)
 
 ### 5. Guarde a primeira senha
 
@@ -61,11 +71,11 @@ Você vai precisar delas em duas situações: num computador novo e se esquecer 
 
 O mesmo formulário guarda outras duas coisas, escolhidas no topo: um **Token de API** e uma **Nota segura**, que é qualquer texto particular.
 
-![Novo item](docs/pt/new.png)
+![Guarde a primeira senha](docs/pt/new.png)
 
 ## No dia a dia
 
-![No dia a dia: abrir e digitar a frase-mestra, achar o item, clicar em copiar, colar](docs/pt/guide-every-day.png)
+![No dia a dia](docs/pt/guide-every-day.png)
 
 1. **Abra o FoxLocker e digite a frase-mestra.** As correntes giram por cerca de um segundo e o cofre abre.
 2. **Ache o item.** Digite parte do nome em **Buscar** e clique nele.
@@ -76,7 +86,7 @@ O FoxLocker apaga a senha copiada depois de 30 segundos e se tranca sozinho depo
 
 | A tela de destrancar | Um item, com a senha à mostra |
 |---|---|
-| ![Tela de destrancar](docs/pt/lock.png) | ![Um item](docs/pt/revealed.png) |
+| ![A tela de destrancar](docs/pt/lock.png) | ![Um item, com a senha à mostra](docs/pt/revealed.png) |
 
 Para organizar, clique em **Nova pasta** na coluna da esquerda. Para mover um item, clique em **Editar** e escolha outra pasta.
 
@@ -94,7 +104,7 @@ Já criou o cofre em outro lugar? Feche o FoxLocker, mova o arquivo para a pasta
 
 ## Computador novo
 
-![Computador novo: baixar, dizer onde está o arquivo do cofre, digitar as 24 palavras, escolher a frase-mestra deste computador](docs/pt/guide-new-computer.png)
+![Computador novo](docs/pt/guide-new-computer.png)
 
 1. **Baixe o FoxLocker no computador novo e abra.**
 2. **Diga onde está o seu cofre.**
@@ -105,7 +115,25 @@ Já criou o cofre em outro lugar? Feche o FoxLocker, mova o arquivo para a pasta
 
 A frase-mestra do computador antigo não funciona no novo, de propósito: uma cópia do seu arquivo não serve para nada a quem não tem o papel.
 
-![A tela Computador novo](docs/pt/new-computer.png)
+![Computador novo](docs/pt/new-computer.png)
+
+## Com um agente de IA
+
+O FoxLocker deixa um agente de IA, como o Claude Code, usar uma senha ou um token sem nunca enxergar o valor. O agente pede, **você clica num botão para permitir**, e o valor vai direto para o programa que precisa dele.
+
+![Com um agente de IA](docs/pt/guide-agent.png)
+
+1. **Baixe o [`fox.exe`](https://github.com/motascientist/foxlocker/releases/latest/download/fox.exe)** e salve numa pasta que o terminal do agente alcance, por exemplo ao lado do seu projeto. É o pequeno comando que o agente usa para pedir.
+2. **Ligue o Acesso do agente**, a chave no pé da coluna da esquerda do FoxLocker. Ela começa desligada.
+3. **Ensine o agente a pedir.** Cole o texto do [AGENTS.md](AGENTS.md) (em inglês) nas instruções do agente.
+4. **Quando o agente precisar de um segredo, o FoxLocker mostra uma janela** com o comando que ele quer rodar e os itens que pede. Clique em **Permitir uma vez**. **Sempre permitir este comando** para de perguntar para aquele mesmo comando, e **Negar** não entrega nada.
+5. **O comando roda com o valor.** Do lado do agente o segredo nunca aparece: se o programa imprimir, sai como `[NOME]`.
+
+Por que o botão existe: nada sai do cofre sem que uma pessoa, na frente da tela, diga sim. O agente enxerga os nomes dos seus itens, nunca os valores. Se ninguém responder em dois minutos, o pedido é negado, e todo pedido fica listado em **Atividade**.
+
+![Com um agente de IA](docs/pt/approve.png)
+
+O FoxLocker precisa estar aberto e destrancado. Os comandos que o agente pode usar estão nas [notas técnicas](docs/technical.pt-BR.md#scripts-e-agentes-de-ia).
 
 ## Se algo der errado
 
@@ -135,10 +163,10 @@ Ainda não. Só no Windows.
 **Quanto custa?**
 Nada.
 
-## Para desenvolvedores e agentes de IA
+## Para desenvolvedores
 
-A parte técnica está em [docs/technical.pt-BR.md](docs/technical.pt-BR.md): o formato do arquivo, a criptografia, o comando `fox`, que deixa scripts e agentes de IA usarem um segredo sem lê-lo, e como compilar o aplicativo. O modelo de segurança está no [SECURITY.md](SECURITY.md), e o [AGENTS.md](AGENTS.md) traz instruções para colar no contexto de um agente (os dois em inglês).
+A parte técnica está em [docs/technical.pt-BR.md](docs/technical.pt-BR.md): o formato do arquivo, a criptografia, todos os comandos do `fox` e como compilar o aplicativo. O modelo de segurança está no [SECURITY.md](SECURITY.md) (em inglês).
 
 ## Licença
 
-MIT. Fontes: Instrument Sans e JetBrains Mono (SIL OFL). Ícones: Lucide (ISC). Marcas: Simple Icons (CC0); são marcas registradas dos seus donos e aparecem só para identificar os itens.
+MIT. Fontes: Instrument Sans e JetBrains Mono (SIL OFL). Ícones: Lucide (ISC). Bandeiras: flag-icons (MIT). Marcas: Simple Icons (CC0); são marcas registradas dos seus donos e aparecem só para identificar os itens.
