@@ -385,6 +385,38 @@ try:
         page.click("#ugo")
         page.wait_for_selector("#list .row", timeout=20000)
         check("the lighter key opens with the same passphrase", True)
+
+        # Someone swaps the key in the file while the vault is locked: every value
+        # sealed from then on would be theirs to read.
+        page.click("[data-act=lock]")
+        page.wait_for_selector("#pass")
+        mine = read_vault()
+        real = next(line for line in mine.splitlines() if line.startswith("#!recipient "))
+        vault.write_text(mine.replace(real, "#!recipient age1pq1someoneelseskeysomeoneelseskeysomeoneelseskey"), encoding="utf-8")
+        page.fill("#pass", "passphrase of the second computer")
+        page.click("#ugo")
+        page.wait_for_selector("[data-act=trustHeader]", timeout=15000)
+        shown = page.inner_text("body")
+        check("a replaced key is named for what it is", "not the vault this computer knows" in shown and page.locator("#pass").count() == 0 and page.locator("#rkey").count() == 0, shown)
+        page.click("[data-act=restoreTrusted]")
+        page.wait_for_selector("#pass", timeout=15000)
+        check("the copy this computer trusted is put back", real in read_vault() and "someoneelse" not in read_vault())
+        check("and the file that was found is kept aside", len(list(tmp.glob("vault.fox.env.replaced-*"))) == 1)
+        page.fill("#pass", "passphrase of the second computer")
+        page.click("#ugo")
+        page.wait_for_selector("#list .row", timeout=20000)
+        check("which opens as before, with nothing to review", page.locator("#review-root .dialog").count() == 0)
+
+        # The person may have put another vault at that path on purpose.
+        page.click("[data-act=lock]")
+        page.wait_for_selector("#pass")
+        vault.write_text(read_vault().replace(real, "#!recipient age1pq1anothervaultofminekeyanothervaultofminekey"), encoding="utf-8")
+        page.fill("#pass", "passphrase of the second computer")
+        page.click("#ugo")
+        page.wait_for_selector("[data-act=trustHeader]", timeout=15000)
+        page.click("[data-act=trustHeader]")
+        page.wait_for_selector("#rkey", timeout=15000)
+        check("saying the file is theirs treats it as a vault this computer never opened", "New computer" in page.inner_text("body"))
         check("no script errors in the window", not errors, "\n".join(errors))
 finally:
     app.kill()

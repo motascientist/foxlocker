@@ -172,6 +172,7 @@ async function start() {
   closeSheet();
   if (S.boot.stage === 'unlocked') return enterMain();
   if (S.boot.stage === 'locked') return screenLock();
+  if (S.boot.stage === 'replaced') return screenReplaced();
   if (S.boot.stage === 'new_device') return screenRecover(true);
   if (S.boot.stage === 'missing') return screenMissing();
   screenWelcome();
@@ -242,6 +243,20 @@ function screenGithub() {
 function syncLabel() {
   const s = S.boot.sync;
   return s.state === 'syncing' ? t('syncing') : s.state === 'error' ? t('syncError') : s.state === 'ok' ? t('syncOk') : t('syncIdle');
+}
+
+// The file at the vault's path carries another key than the one this
+// computer unlocked there. Neither the passphrase nor the words are asked.
+function screenReplaced() {
+  gate(`${MARK(56)}
+    <h2>${t('replacedTitle')}</h2>
+    <p>${t('replacedBody')}</p>
+    <div class="path">${esc(S.boot.vault_path)}</div>
+    <div class="gate-actions">
+      ${S.boot.can_restore ? `<button class="btn primary big" data-act="restoreTrusted">${t('replacedRestore')}</button>` : ''}
+      <button class="btn big" data-act="openExisting">${t('openAnother')}</button>
+      <button class="btn ghost" data-act="trustHeader">${t('replacedTrust')}</button>
+    </div>`);
 }
 
 function screenMissing() {
@@ -916,6 +931,14 @@ const ACT = {
     S.boot.config = (await invoke('boot')).config;
     showApprovals();
   },
+  async restoreTrusted() {
+    await invoke('restore_trusted');
+    start();
+  },
+  async trustHeader() {
+    await invoke('trust_header');
+    start();
+  },
   async settleReview() {
     const undo = [...document.querySelectorAll('#review-root [data-undo]:checked')].map((box) => box.dataset.undo);
     await invoke('settle_review', { undo });
@@ -1075,6 +1098,8 @@ document.addEventListener('submit', async (ev) => {
     enterMain();
   } catch (e) {
     stopChains();
+    // The file was swapped for one with another key: say so instead of "wrong".
+    if (e === 'replaced') return start();
     button.textContent = t('unlock');
     const crest = gateEl.querySelector('.crest');
     crest?.classList.add('jolt');

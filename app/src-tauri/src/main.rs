@@ -254,7 +254,7 @@ impl Inner {
 
 #[derive(Serialize)]
 struct Boot {
-    /// welcome | missing | new_device | locked | unlocked
+    /// welcome | missing | replaced | new_device | locked | unlocked
     stage: &'static str,
     vault_path: String,
     vault_name: String,
@@ -262,6 +262,8 @@ struct Boot {
     /// Differences from the sealed vault wait for the person.
     review: bool,
     first_seal: bool,
+    /// This device still holds the copy it trusted of the vault that was at this path.
+    can_restore: bool,
     /// A synced vault exists in this profile, but another file is open.
     synced_elsewhere: bool,
     config: Config,
@@ -273,10 +275,19 @@ fn stage(inner: &Inner) -> &'static str {
     match (inner.path(), &inner.vault, &inner.key) {
         (None, _, _) => "welcome",
         (Some(_), None, _) => "missing",
+        // The file at this path carries another key than the one this device
+        // unlocked there. Asking for the recovery words or the passphrase now
+        // would be asking for them on someone else's file.
+        (_, Some(v), None) if inner.config.pinned_recipient.as_ref().is_some_and(|pinned| pinned != &v.recipient) => "replaced",
         (_, Some(v), None) if !v.has_key() => "new_device",
         (_, Some(_), None) => "locked",
         (_, Some(_), Some(_)) => "unlocked",
     }
+}
+
+/// The copy this device trusted of the vault it last unlocked at this path.
+fn trusted_text(inner: &Inner) -> Option<String> {
+    config::load_trusted_copy(inner.config.pinned_recipient.as_ref()?, &inner.file_name()?)
 }
 
 fn synced_vault_path() -> PathBuf {
@@ -291,6 +302,7 @@ fn boot_of(inner: &Inner) -> Boot {
         header_changed: inner.header_changed,
         review: inner.review.is_some(),
         first_seal: inner.first_seal,
+        can_restore: trusted_text(inner).is_some(),
         synced_elsewhere: {
             let synced = synced_vault_path();
             synced.exists() && inner.path().is_some_and(|p| p != synced)
@@ -392,6 +404,9 @@ async fn unlock(app: AppHandle, state: State<'_, Shared>, passphrase: String) ->
     let mut vault = {
         let mut inner = lock(&state);
         inner.reload()?;
+        if stage(&inner) == "replaced" {
+            return Err("replaced".into());
+        }
         inner.vault.clone().ok_or("no vault")?
     };
     let key = vault.unlock(&passphrase).map_err(|e| match e {
@@ -539,6 +554,8 @@ fn use_synced_vault(state: State<Shared>) -> Result<Boot, String> {
     let same_key = inner.vault.as_ref().is_some_and(|v| v.recipient == vault.recipient);
     if !same_key {
         inner.key = None;
+        // Another vault, opened on purpose: its key is not a replaced one.
+        inner.config.pinned_recipient = None;
     }
     inner.config.vault_path = Some(path.clone());
     inner.config.save().map_err(|e| e.to_string())?;
@@ -548,6 +565,46 @@ fn use_synced_vault(state: State<Shared>) -> Result<Boot, String> {
     inner.verify()?;
     inner.sync = github::SyncView::default();
     github::refresh_enabled(&mut inner);
+    Ok(boot_of(&inner))
+}
+
+/// The person says the file at this path is theirs after all: another vault
+/// they put there. It is then treated as any vault this device never opened.
+#[tauri::command]
+fn trust_header(state: State<Shared>) -> Result<Boot, String> {
+    let mut inner = lock(&state);
+    inner.reload()?;
+    inner.config.pinned_recipient = None;
+    inner.config.save().map_err(|e| e.to_string())?;
+    inner.header_changed = false;
+    Ok(boot_of(&inner))
+}
+
+/// Puts back the copy this device last trusted. The file found at the path
+/// is set aside under another name, never deleted.
+#[tauri::command]
+fn restore_trusted(state: State<Shared>) -> Result<Boot, String> {
+    let mut inner = lock(&state);
+    let path = inner.path().ok_or("no vault")?;
+    let text = trusted_text(&inner).ok_or("no_copy")?;
+    let copy = Vault::parse(&text).map_err(|e| e.to_string())?;
+    if Some(&copy.recipient) != inner.config.pinned_recipient.as_ref() {
+        return Err("no_copy".into());
+    }
+    let name = inner.file_name().ok_or("no vault")?;
+    let stamp = foxlocker_core::now().replace(':', "-");
+    if path.exists() {
+        std::fs::rename(&path, path.with_file_name(format!("{name}.replaced-{stamp}"))).map_err(|e| e.to_string())?;
+    }
+    let beside = path.with_file_name(format!("{name}.restoring"));
+    std::fs::write(&beside, &text).map_err(|e| e.to_string())?;
+    std::fs::rename(&beside, &path).map_err(|e| e.to_string())?;
+    inner.vault = None;
+    inner.mtime = None;
+    inner.key = None;
+    inner.review = None;
+    inner.header_changed = false;
+    inner.reload()?;
     Ok(boot_of(&inner))
 }
 
@@ -854,6 +911,9 @@ async fn recovery_key(state: State<'_, Shared>, passphrase: String, lang: String
 async fn recover(app: AppHandle, state: State<'_, Shared>, recovery: String, new: String) -> Result<(), String> {
     let mut inner = lock(&state);
     inner.reload()?;
+    if stage(&inner) == "replaced" {
+        return Err("replaced".into());
+    }
     let vault = inner.vault.as_mut().ok_or("no vault")?;
     let key = vault.recover(&recovery, &new).map_err(|_| "wrong".to_string())?;
     inner.config.pinned_recipient = Some(vault.recipient.clone());
@@ -1123,6 +1183,8 @@ fn main() {
             answer_approval,
             pending_review,
             settle_review,
+            trust_header,
+            restore_trusted,
             forget_allowed,
             list_folders,
             folder_change,
