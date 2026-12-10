@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use foxlocker_core::seal::{self, SealKey};
 use foxlocker_core::{config, sync, Vault};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
@@ -32,22 +33,22 @@ pub fn refresh_enabled(inner: &mut Inner) {
     }
 }
 
-fn background(app: &AppHandle, shared: &Shared, work: impl FnOnce(&PathBuf) -> Result<(), String> + Send + 'static) {
+fn background(app: &AppHandle, shared: &Shared, work: impl FnOnce(&PathBuf, Option<SealKey>) -> Result<(), String> + Send + 'static) {
     let (app, shared) = (app.clone(), shared.clone());
     // Everything, including the first lock, happens off the caller's thread:
     // callers may still be holding the state lock.
     std::thread::spawn(move || {
-        let path = {
+        let (path, seal) = {
             let mut inner = lock(&shared);
             if !inner.sync.enabled {
                 return;
             }
             inner.sync.state = "syncing".into();
-            inner.path()
+            (inner.path(), inner.key.as_ref().and_then(|key| key.seal_key().ok()))
         };
         let Some(path) = path else { return };
         let _ = app.emit("sync", ());
-        let outcome = work(&path);
+        let outcome = work(&path, seal);
         {
             let mut inner = lock(&shared);
             inner.sync.state = if outcome.is_ok() { "ok" } else { "error" }.into();
@@ -58,14 +59,42 @@ fn background(app: &AppHandle, shared: &Shared, work: impl FnOnce(&PathBuf) -> R
     });
 }
 
+/// Commit, pull and push. Unlocked, two copies that changed apart are
+/// joined here, entry by entry; locked, Git's own merge is all there is.
+fn sync(path: &PathBuf, seal: Option<SealKey>, message: &str) -> Result<(), String> {
+    match seal {
+        Some(seal) => sync::sync_joining(path, message, &|base, ours, theirs| join(&seal, base, ours, theirs)),
+        None => sync::sync(path, message),
+    }
+}
+
+/// Two copies of the vault that changed on two devices, as one.
+fn join(seal: &SealKey, base: Option<&str>, ours: &str, theirs: &str) -> Result<String, String> {
+    let read = |text: &str| Vault::parse(text).map_err(|e| e.to_string());
+    let (ours, theirs) = (read(ours)?, read(theirs)?);
+    let base = base.and_then(|text| Vault::parse(text).ok());
+    let mut joined = seal::merge(base.as_ref(), &ours, &theirs).map_err(|e| e.to_string())?;
+    if ours.trusted(seal) && theirs.trusted(seal) {
+        // Both were left by a device that holds the key: so is their union.
+        joined.seal_list(seal, joined.seal_version + 1);
+    } else {
+        // Something in the other copy was not sealed by the owner. The list
+        // keeps the seal of this device's copy, which no longer fits, and
+        // the window shows what came in for the person to decide.
+        joined.seal_version = ours.seal_version;
+        joined.seal_mac = ours.seal_mac.clone();
+    }
+    Ok(joined.serialize())
+}
+
 /// Commit, pull and push after a change made in the window.
 pub fn after_change(app: &AppHandle, shared: &Shared, message: String) {
-    background(app, shared, move |path| sync::sync(path, &message));
+    background(app, shared, move |path, seal| sync(path, seal, &message));
 }
 
 /// Fetch what other machines pushed.
 pub fn pull_then(app: &AppHandle, shared: &Shared) {
-    background(app, shared, |path| sync::sync(path, "sync"));
+    background(app, shared, |path, seal| sync(path, seal, "sync"));
 }
 
 #[tauri::command]

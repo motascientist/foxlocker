@@ -341,6 +341,36 @@ async function showApprovals() {
   </div>`;
 }
 
+// The vault file is not as its seals say. Nothing is used or changed until
+// the person says which differences are theirs.
+async function showReview() {
+  const $root = document.getElementById('review-root');
+  const review = S.boot?.stage === 'unlocked' ? await invoke('pending_review') : null;
+  if (!review) {
+    S.reviewShown = null;
+    $root.innerHTML = '';
+    return;
+  }
+  // Drawn once per list: redrawing would clear the boxes the person ticked.
+  const shown = JSON.stringify(review);
+  if (S.reviewShown === shown) return;
+  S.reviewShown = shown;
+  const label = { added: t('reviewAdded'), changed: t('reviewChanged'), removed: t('reviewRemoved') };
+  const rows = review.findings.map((f) => `<div class="finding">
+      <span class="tag ${f.change}">${label[f.change]}</span>
+      <span class="what"><b>${esc(f.title || f.name)}</b><code>${esc(f.name)}</code></span>
+      ${f.can_undo ? `<label class="undo"><input type="checkbox" data-undo="${esc(f.name)}"> ${t('reviewUndo')}</label>` : ''}
+    </div>`).join('');
+  $root.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog" aria-label="${t('reviewTitle')}">
+    <h3>${icon('shield', 18)} ${t('reviewTitle')}</h3>
+    <p>${t('reviewBody')}</p>
+    ${review.rollback ? `<div class="banner">${t('reviewRollback')}</div>` : ''}
+    ${review.unexplained ? `<div class="banner">${t('reviewUnexplained')}</div>` : ''}
+    ${rows ? `<div class="findings">${rows}</div><p>${t('reviewHint')}</p>` : ''}
+    <div class="dialog-actions"><button class="btn" data-act="reviewLock">${t('lockNow')}</button><button class="btn primary" data-act="settleReview">${t('reviewConfirm')}</button></div>
+  </div>`;
+}
+
 function screenLock(message) {
   const file = S.boot.vault_path.split(/[\\/]/).pop();
   gate(`${CREST()}
@@ -397,6 +427,10 @@ async function enterMain() {
   </div>`;
   await refresh();
   checkAsk();
+  if (S.boot.first_seal) {
+    S.boot.first_seal = false;
+    toast(t('firstSeal'), { seconds: 12 });
+  }
 }
 
 async function refresh() {
@@ -413,6 +447,7 @@ async function refresh() {
   renderRail();
   renderList();
   renderDetail();
+  showReview();
 }
 
 function groupsOf() {
@@ -868,6 +903,13 @@ const ACT = {
     S.boot.config = (await invoke('boot')).config;
     showApprovals();
   },
+  async settleReview() {
+    const undo = [...document.querySelectorAll('#review-root [data-undo]:checked')].map((box) => box.dataset.undo);
+    await invoke('settle_review', { undo });
+    S.reviewShown = null;
+    await refresh();
+  },
+  reviewLock() { doLock(); },
   async forgetAllowed() {
     await invoke('forget_allowed');
     cfg().agent_allowed = [];
@@ -1105,6 +1147,9 @@ setInterval(() => {
   if (S.boot?.stage === 'unlocked' && minutes > 0 && Date.now() - S.lastActive > minutes * 60000) doLock();
 }, 5000);
 
+// A file changed outside the window is noticed within a few seconds.
+setInterval(() => { if (S.boot?.stage === 'unlocked') showReview(); }, 3000);
+
 window.addEventListener('focus', () => { if (S.boot?.stage === 'unlocked' && !S.sheet) refresh(); });
 
 // A value requested from the terminal (`fox set NAME`).
@@ -1148,6 +1193,7 @@ start().then(async () => {
   if (sheet === 'new') openEditor(null);
   if (sheet === 'vaults') ACT.vaultMenu();
   if (sheet === 'approve') showApprovals();
+  if (sheet === 'review') showReview();
   if (sheet === 'newnote') { openEditor(null); E.kind = 'note'; applyKind(); }
   if (sheet === 'edit') openEditor(S.items.find((i) => i.name === S.selected));
   if (sheet === 'activity') openActivity();

@@ -87,7 +87,8 @@ def start_app(agent_access, approve=True, allowed=()):
     (home / "config.json").write_text(json.dumps({"vault_path": str(vault), "agent_access": agent_access, "agent_allowed": list(allowed)}))
     dev = {"FOX_DEV_HIDDEN": "1", "FOX_DEV_PASSPHRASE": PASS, **({"FOX_DEV_APPROVE": "1"} if approve else {})}
     app = subprocess.Popen([APP], env={**env, **dev})
-    for _ in range(100):
+    # The first start of a freshly built app can take a while (antivirus scan).
+    for _ in range(300):
         if fox("status")[0] == 0:
             return app
         time.sleep(0.2)

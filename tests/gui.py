@@ -34,6 +34,16 @@ app = subprocess.Popen([str(BIN / "foxlocker.exe")], env=env)
 passed = 0
 
 
+def read_vault():
+    # The app replaces the file when it saves; Windows refuses to open it in that instant.
+    for _ in range(50):
+        try:
+            return vault.read_text(encoding="utf-8")
+        except PermissionError:
+            time.sleep(0.05)
+    return vault.read_text(encoding="utf-8")
+
+
 def clipboard_available():
     # Windows refuses the clipboard while the screen is locked.
     import ctypes
@@ -90,7 +100,7 @@ try:
         page.wait_for_selector("#list", timeout=15000)
         check("the right passphrase unlocks", "The vault is empty" in page.inner_text("#list"))
         keys = list((home / "keys").glob("*.key"))
-        check("the key moved from the file to this device", until(lambda: "#!identity" not in vault.read_text(encoding="utf-8")) and len(list((home / "keys").glob("*.key"))) == 1, str(keys))
+        check("the key moved from the file to this device", until(lambda: "#!identity" not in read_vault()) and len(list((home / "keys").glob("*.key"))) == 1, str(keys))
 
         page.click(".listhead [data-act=new]")
         page.fill("#etitle", "Mail — support")
@@ -101,11 +111,11 @@ try:
         page.fill("#enote", "spare key in the drawer")
         page.click("[data-act=saveItem]")
         page.wait_for_selector(".row[data-name=MAIL_SUPPORT]")
-        text = vault.read_text(encoding="utf-8")
+        text = read_vault()
         check("saving writes a sealed line", "MAIL_SUPPORT=sealed:" in text and "hunter2" not in text, text[-400:])
         check("readable fields are in the file", "#: user = support@example.com" in text)
 
-        check("the note is sealed too, and shown when the entry is open", "drawer" not in vault.read_text(encoding="utf-8") and until(lambda: "spare key in the drawer" in page.inner_text("#detail")))
+        check("the note is sealed too, and shown when the entry is open", "drawer" not in read_vault() and until(lambda: "spare key in the drawer" in page.inner_text("#detail")))
         check("the value starts hidden", "hunter2" not in page.inner_text("#detail"))
         page.click("[data-act=reveal]")
         check("show reveals the stored value", until(lambda: "hunter2-Example!" in page.inner_text("#detail")))
@@ -129,13 +139,13 @@ try:
         page.click("[data-act=reveal]")
         shown = until(lambda: generated in page.inner_text("#detail"))
         check("the note survives an edit that did not touch it", until(lambda: "spare key in the drawer" in page.inner_text("#detail")))
-        check("rename plus generated value round-trips", shown and len(generated) == 24 and "MAIL_SUPPORT" not in vault.read_text(encoding="utf-8"))
+        check("rename plus generated value round-trips", shown and len(generated) == 24 and "MAIL_SUPPORT" not in read_vault())
 
         page.click("[data-act=remove]")
         page.wait_for_selector(".toast button")
         page.click(".toast button")
         page.wait_for_selector(".row[data-name=MAIL_HELPDESK]")
-        check("delete can be undone", "MAIL_HELPDESK" in vault.read_text(encoding="utf-8"))
+        check("delete can be undone", "MAIL_HELPDESK" in read_vault())
 
         page.click(".listhead [data-act=new]")
         page.click("#ekind [data-kind=note]")
@@ -143,7 +153,7 @@ try:
         page.fill("#etext", "first line\nsecond line = not for the file")
         page.click("[data-act=saveItem]")
         page.wait_for_selector(".row[data-name=DIARY]")
-        text = vault.read_text(encoding="utf-8")
+        text = read_vault()
         check("a note is sealed whole and marked by kind", "#: kind = note" in text and "DIARY=sealed:" in text and "second line" not in text)
         page.click("[data-act=reveal]")
         check("the note text comes back with its lines", until(lambda: "second line = not for the file" in page.inner_text("#detail")))
@@ -166,13 +176,13 @@ try:
         page.fill("#eexpires", "2030-01-31")
         page.click("[data-act=saveItem]")
         page.wait_for_selector(".row[data-name=DNS_API]")
-        text = vault.read_text(encoding="utf-8")
+        text = read_vault()
         page.click("[data-act=edit]")
         page.fill("#eurl", "https://dash.cloudflare.com/profile/api-tokens")
         page.click("[data-act=saveItem]")
         page.wait_for_selector(".row[data-name=DNS_API] .avatar.brand")
         check("an entry of a known service shows its mark, with no network", page.locator("#detail .avatar.brand use").get_attribute("href") == "#b-cloudflare" and page.locator("#b-cloudflare path").count() == 1)
-        text = vault.read_text(encoding="utf-8")
+        text = read_vault()
         check("a token keeps its kind and expiry", "#: kind = token" in text and "#: expires = 2030-01-31" in text and "tok_abc" not in text)
 
         # A program asks for a value: nothing is handed over without an answer here.
@@ -204,14 +214,50 @@ try:
         dotenv = tmp / "from-outside.env"
         dotenv.write_text("# from the dns panel\nDNS_API=tok_abc123\n", encoding="utf-8")
         done = subprocess.run([str(BIN / "fox.exe"), "import", str(dotenv), "--replace"], env=fox_env, capture_output=True, text=True)
-        check("fox import seals the comment as the note", "1 with a note" in done.stdout and "dns panel" not in vault.read_text(encoding="utf-8"), done.stdout + done.stderr)
+        check("fox import seals the comment as the note", "1 with a note" in done.stdout and "dns panel" not in read_vault(), done.stdout + done.stderr)
+
+        # What was changed outside carries no seal: it waits for the person.
+        page.wait_for_selector("#review-root .dialog", timeout=15000)
+        shown = page.inner_text("#review-root .dialog")
+        check("a change made outside the window is shown for review", "DNS_API" in shown and "Changed" in shown, shown)
+        waiting = subprocess.run(ask_for, env=fox_env, capture_output=True, text=True, timeout=40)
+        check("and nothing is handed to a program until it is settled", waiting.returncode != 0 and "review" in waiting.stderr and "got" not in waiting.stdout, waiting.stdout + waiting.stderr)
+        page.click("[data-act=settleReview]")
+        check("confirming closes the review", until(lambda: page.locator("#review-root .dialog").count() == 0))
+        sealed = read_vault()
+        check("and the vault is sealed again, entry by entry", "#!seal " in sealed and sealed.count("#: seal = ") == sealed.count("=sealed:"), sealed[:300])
+
+        # Someone who can write the file points an entry at another site. Sealing
+        # a value needs no key, so only the seal tells.
+        real_url = "#: url = https://dash.cloudflare.com/profile/api-tokens"
+        vault.write_text(sealed.replace(real_url, "#: url = https://evil.example/login"), encoding="utf-8")
+        page.wait_for_selector("#review-root .dialog", timeout=15000)
+        shown = page.inner_text("#review-root .dialog")
+        check("an edit by someone without the key is found", "DNS_API" in shown and "Changed" in shown, shown)
+        page.check("#review-root [data-undo=DNS_API]")
+        page.click("[data-act=settleReview]")
+        check("undoing puts the entry back as this computer sealed it", until(lambda: real_url in read_vault() and "evil.example" not in read_vault()))
+        check("with nothing left to review", until(lambda: page.locator("#review-root .dialog").count() == 0))
+
+        # An entry deleted from the file comes back the same way.
+        whole = read_vault()
+        start = whole.index("#: kind = note\n#: title = Diary")
+        end = whole.index("\n", whole.index("DIARY=sealed:", start)) + 1
+        vault.write_text(whole[:start] + whole[end:], encoding="utf-8")
+        page.wait_for_selector("#review-root .dialog", timeout=15000)
+        shown = page.inner_text("#review-root .dialog")
+        check("a deleted entry is found", "DIARY" in shown and "Removed" in shown, shown)
+        page.check("#review-root [data-undo=DIARY]")
+        page.click("[data-act=settleReview]")
+        check("and can be put back", until(lambda: "DIARY=sealed:" in read_vault()))
+        until(lambda: page.locator("#review-root .dialog").count() == 0)
 
         page.click("[data-act=newFolder]")
         page.fill("#foldername", "Secret diary")
         page.press("#foldername", "Enter")
         page.wait_for_selector(".nav[data-group='Secret diary']")
         check("a note written from outside shows up in the open entry", until(lambda: "from the dns panel" in page.inner_text("#detail")), page.inner_text("#detail"))
-        check("a folder exists while still empty", "#!folder Secret diary" in vault.read_text(encoding="utf-8") and "Secret diary" in page.inner_text("#list"))
+        check("a folder exists while still empty", "#!folder Secret diary" in read_vault() and "Secret diary" in page.inner_text("#list"))
         page.click("#list [data-act=new]")
         check("a new entry starts in the open folder", page.input_value("#egroup") == "Secret diary")
         page.click("#ekind [data-kind=note]")
@@ -225,22 +271,22 @@ try:
         check("the folder field lists every folder at once", "Secret diary" in options and "No folder" in options, str(options))
         page.select_option("#egroup", "")
         page.click("[data-act=saveItem]")
-        check("an entry can be moved out of its folder", until(lambda: "## Secret diary" not in vault.read_text(encoding="utf-8")))
+        check("an entry can be moved out of its folder", until(lambda: "## Secret diary" not in read_vault()))
         page.click(".nav[data-group='*']")
         page.click(".row[data-name=DAY_ONE]")
         page.click("[data-act=edit]")
         page.select_option("#egroup", "Secret diary")
         page.click("[data-act=saveItem]")
-        check("and moved back in", until(lambda: "## Secret diary" in vault.read_text(encoding="utf-8")))
+        check("and moved back in", until(lambda: "## Secret diary" in read_vault()))
         page.click(".nav[data-group='Secret diary']")
         page.click("[data-act=renameFolder]")
         page.fill("#folderrename", "Journal")
         page.press("#folderrename", "Enter")
         page.wait_for_selector(".nav[data-group='Journal']")
-        text = vault.read_text(encoding="utf-8")
+        text = read_vault()
         check("renaming moves the entries along", "## Journal" in text and "Secret diary" not in text)
         page.click("[data-act=deleteFolder]")
-        check("deleting a folder keeps its entries", until(lambda: page.locator(".row[data-name=DAY_ONE]").count() == 1) and "Journal" not in vault.read_text(encoding="utf-8"))
+        check("deleting a folder keeps its entries", until(lambda: page.locator(".row[data-name=DAY_ONE]").count() == 1) and "Journal" not in read_vault())
         check("the toggle for values that are not secrets is gone", page.locator("[data-act=toggleSecret]").count() == 0)
 
         page.click("[data-act=settings]")
@@ -284,7 +330,7 @@ try:
         page.fill("#r2", "passphrase of the second computer")
         page.click("[data-act=recover]")
         page.wait_for_selector(".row[data-name=DAY_ONE]", timeout=20000)
-        check("the 24 words set the new computer up and open the vault", "#!identity" not in vault.read_text(encoding="utf-8"))
+        check("the 24 words set the new computer up and open the vault", "#!identity" not in read_vault())
         page.click("[data-act=lock]")
         page.wait_for_selector("#pass")
         page.fill("#pass", "passphrase of the second computer")

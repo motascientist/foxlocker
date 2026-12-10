@@ -10,6 +10,7 @@ No primitive is implemented here. Everything is the [`age`](https://crates.io/cr
 |---|---|
 | Value encryption | age to an `age1pq1…` recipient: ML-KEM-768 + X25519 hybrid, ChaCha20-Poly1305 payload |
 | Private key at rest | age passphrase encryption: scrypt at a fixed work factor of 2^18 (about one second on a current laptop); stored in the device profile, never in the vault file |
+| Seal of the file | HMAC-SHA-256; key derived from the private key with HKDF-SHA-256, never stored |
 | Randomness | operating system generator |
 
 Each sealed value is the JSON object `{"n": name, "v": value}`. On opening, `n` must equal the entry name.
@@ -28,8 +29,21 @@ The device profile holds the key wrapped with the passphrase. Someone with the d
 
 ## What an attacker who can modify the file can do
 
-- **Delete or roll back entries.** There is no signed manifest. Keep version history in the storage you use.
-- **Replace a value with one of their choosing.** Sealing needs only the public key, so anyone can produce a valid sealed value. An attacker cannot read the old value, but can substitute, for example, a database URL that points to their server.
+Sealing a value needs only the public key, so anyone who can write the file can produce a valid sealed value, change a URL or a username, delete an entry or put an old copy back. The seal is what tells: each entry carries a keyed hash of its name, descriptive fields and value, and the header carries one of the list of sealed entries with a version number. The key of the seals is derived from the private key, so only an unlocked app can make them. Each device also keeps the last copy of the file it trusted.
+
+When the vault is unlocked, and whenever the file changes while it is open, the app checks the seals. What nobody with the key signed is shown as a list of entries added, changed or removed; nothing is handed to a program and nothing can be edited until the person accepts each difference or puts the entry back as that device last trusted it.
+
+- **Not replace a value, a URL or a username unnoticed.** The entry is shown as changed and can be put back.
+- **Not delete an entry unnoticed** on a device that has opened the vault before: it is shown as removed and can be put back.
+- **Not put an old copy back unnoticed** on a device that saw a later one: the version number is lower than the one the device remembers.
+- **Add an entry, which then waits.** An entry without a seal is what `fox set --generate` and `fox import` write while the vault is locked. It is listed for the person to confirm and is not used before that.
+
+What the seal does not give:
+
+- **A device being set up has nothing to compare with.** It accepts any copy whose seals hold, including an old one, and if the header's seal is broken it can say that entries may be missing but not which. A file with no seal at all is taken for a vault from before version 0.2 and sealed as it is, with a notice saying so: on a new device, that notice is the only sign that seals were stripped.
+- **It is not a signature.** Every device that holds the key can make seals. The seal says "someone with the key", not which device.
+- **Free comments and the order of entries are not covered**, nor is the list of empty folders.
+- **Version 0.1 does not keep seals.** A vault saved by it comes back without them, and the next version shows every difference for review.
 - **Not move a sealed value under another name.** The name is bound inside the ciphertext; the app reports the entry as damaged.
 - **Not silently replace the key.** The public key is pinned on each machine at unlock. The command refuses to seal to a different key, and the app locks if the header changes while it is open. Unlocking fails if the header's private key was not wrapped with the owner's passphrase.
 
@@ -80,6 +94,7 @@ Optional. The app runs the machine's `git` against one private repository.
 - Commit messages contain entry names. The repository host sees names, titles, usernames, URLs and the full history of ciphertexts.
 - History is permanent. If the passphrase is ever exposed, every past version can be opened; changing the passphrase does not re-encrypt history. Rotate the stored secrets themselves.
 - History also gives what the file alone lacks: a record of deletions and substitutions.
+- When two devices changed the vault apart, the app joins the two copies entry by entry instead of leaving it to Git's line merge. If both copies carry valid seals the result is sealed; if the other copy does not, what came from it is shown for review.
 
 ## Recovery
 

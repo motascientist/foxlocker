@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::SystemTime;
 
 use foxlocker_core::config::{self, Config};
+use foxlocker_core::seal::{Check, SealKey};
 use foxlocker_core::{blank_item, ItemInfo, Key, Recipe, Value, Vault};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
@@ -47,6 +48,11 @@ pub struct Inner {
     pub ask: Option<AskForm>,
     /// The file on disk now carries another public key than the one unlocked.
     pub header_changed: bool,
+    /// The file is not as its seals say: differences the person has to
+    /// accept or undo before the vault is used or changed again.
+    pub review: Option<Check>,
+    /// The open vault had no seal at all and was just given its first. Said once.
+    pub first_seal: bool,
     pub sync: github::SyncView,
     /// Requests from `fox run` waiting for the person at the screen.
     pub approvals: std::collections::HashMap<u64, Approval>,
@@ -82,6 +88,7 @@ impl Inner {
         let Ok(meta) = std::fs::metadata(&path) else {
             self.vault = None;
             self.key = None;
+            self.review = None;
             return Ok(());
         };
         let mtime = meta.modified().ok();
@@ -99,10 +106,76 @@ impl Inner {
         }
         self.vault = Some(fresh);
         self.mtime = mtime;
+        // Whatever changed the file, the seals say whether it was the owner.
+        self.verify()
+    }
+
+    /// The copy of the open vault this device last trusted, if its own seals hold.
+    fn trusted_copy(&self, seal: &SealKey) -> Option<Vault> {
+        let vault = self.vault.as_ref()?;
+        let text = config::load_trusted_copy(&vault.recipient, &self.file_name()?)?;
+        let copy = Vault::parse(&text).ok()?;
+        (copy.recipient == vault.recipient && copy.trusted(seal)).then_some(copy)
+    }
+
+    /// Checks the open vault against its seals and against the copy this
+    /// device trusted. Differences nobody with the key signed wait in
+    /// `review`. Does nothing while locked: the seals need the key.
+    pub fn verify(&mut self) -> Result<(), String> {
+        let (Some(key), Some(vault)) = (&self.key, &self.vault) else {
+            self.review = None;
+            return Ok(());
+        };
+        let seal = key.seal_key().map_err(|e| e.to_string())?;
+        let check = vault.check(&seal, self.trusted_copy(&seal).as_ref());
+        if !check.clean() {
+            self.review = Some(check);
+            return Ok(());
+        }
+        self.review = None;
+        // An empty vault has nothing a seal could have been stripped from.
+        self.first_seal |= check.first_seal && !vault.items.is_empty();
+        if check.stale {
+            self.save()
+        } else {
+            self.remember();
+            Ok(())
+        }
+    }
+
+    /// Keeps the open vault as the copy this device trusts.
+    fn remember(&self) {
+        if let (Some(vault), Some(file)) = (&self.vault, self.file_name()) {
+            let _ = config::save_trusted_copy(&vault.recipient, &file, &vault.serialize());
+        }
+    }
+
+    /// Changes wait until the person settled what the seals found.
+    pub fn editable(&self) -> Result<(), String> {
+        if self.review.is_some() { Err("review".into()) } else { Ok(()) }
+    }
+
+    /// Writes the vault. Unlocked and with nothing to review, the content is
+    /// the owner's: every entry and the list are sealed. Otherwise the file
+    /// is written as it is, and no seal is made.
+    fn save(&mut self) -> Result<(), String> {
+        let seal = match (&self.key, &self.review) {
+            (Some(key), None) => Some(key.seal_key().map_err(|e| e.to_string())?),
+            _ => None,
+        };
+        if let Some(seal) = &seal {
+            let seen = self.trusted_copy(seal).map(|t| t.seal_version).unwrap_or(0);
+            let vault = self.vault.as_mut().ok_or("no vault")?;
+            vault.seal_all(seal, vault.seal_version.max(seen) + 1);
+        }
+        self.write()?;
+        if seal.is_some() {
+            self.remember();
+        }
         Ok(())
     }
 
-    fn save(&mut self) -> Result<(), String> {
+    fn write(&mut self) -> Result<(), String> {
         let path = self.path().ok_or("no vault")?;
         let vault = self.vault.as_ref().ok_or("no vault")?;
         vault.save(&path).map_err(|e| e.to_string())?;
@@ -184,6 +257,9 @@ struct Boot {
     vault_path: String,
     vault_name: String,
     header_changed: bool,
+    /// Differences from the sealed vault wait for the person.
+    review: bool,
+    first_seal: bool,
     /// A synced vault exists in this profile, but another file is open.
     synced_elsewhere: bool,
     config: Config,
@@ -211,6 +287,8 @@ fn boot_of(inner: &Inner) -> Boot {
         vault_path: inner.path().map(|p| p.display().to_string()).unwrap_or_default(),
         vault_name: inner.vault.as_ref().map(|v| v.name.clone()).unwrap_or_default(),
         header_changed: inner.header_changed,
+        review: inner.review.is_some(),
+        first_seal: inner.first_seal,
         synced_elsewhere: {
             let synced = synced_vault_path();
             synced.exists() && inner.path().is_some_and(|p| p != synced)
@@ -234,7 +312,9 @@ fn boot(state: State<Shared>) -> Result<Boot, String> {
     let mut inner = lock(&state);
     inner.reload()?;
     github::refresh_enabled(&mut inner);
-    Ok(boot_of(&inner))
+    let boot = boot_of(&inner);
+    inner.first_seal = false;
+    Ok(boot)
 }
 
 #[tauri::command]
@@ -280,6 +360,8 @@ async fn create_vault(app: AppHandle, state: State<'_, Shared>, path: String, pa
     inner.vault = Some(vault);
     inner.key = Some(key);
     inner.header_changed = false;
+    // A new vault is sealed from the start.
+    inner.verify()?;
     github::refresh_enabled(&mut inner);
     drop(inner);
     github::after_change(&app, state.inner(), "create vault".into());
@@ -297,6 +379,7 @@ fn open_vault(state: State<Shared>, path: String) -> Result<Boot, String> {
     inner.mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
     inner.vault = Some(vault);
     inner.key = None;
+    inner.review = None;
     inner.header_changed = false;
     Ok(boot_of(&inner))
 }
@@ -321,14 +404,23 @@ async fn unlock(app: AppHandle, state: State<'_, Shared>, passphrase: String) ->
     inner.config.pinned_recipient = Some(vault.recipient.clone());
     let _ = inner.config.save();
     // Vaults made before device binding carried the key in the file: move it here.
-    // Notes written in clear by the first version go inside the sealed values.
-    let sealed_notes = vault.seal_clear_notes(&key).unwrap_or(0);
-    let moving_key = vault.embed_key || sealed_notes > 0;
+    let moving_key = vault.embed_key;
     vault.bind_to_device();
     inner.vault = Some(vault);
     inner.key = Some(key);
     inner.header_changed = false;
-    if moving_key {
+    // With the key in hand, the seals say whether the file is as the owner left it.
+    inner.verify()?;
+    // Notes written in clear by the first version go inside the sealed values,
+    // once there is nothing left to review.
+    let sealed_notes = {
+        let open = &mut *inner;
+        match (&open.review, &open.key, open.vault.as_mut()) {
+            (None, Some(key), Some(vault)) => vault.seal_clear_notes(key).unwrap_or(0),
+            _ => 0,
+        }
+    };
+    if moving_key || sealed_notes > 0 {
         inner.save()?;
     }
     github::refresh_enabled(&mut inner);
@@ -356,7 +448,9 @@ fn lighten(shared: Shared, vault: Vault, key: Key, passphrase: String) {
 
 #[tauri::command]
 fn lock_vault(state: State<Shared>) {
-    lock(&state).key = None;
+    let mut inner = lock(&state);
+    inner.key = None;
+    inner.review = None;
 }
 
 #[tauri::command]
@@ -449,6 +543,7 @@ fn use_synced_vault(state: State<Shared>) -> Result<Boot, String> {
     inner.mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
     inner.vault = Some(vault);
     inner.header_changed = false;
+    inner.verify()?;
     inner.sync = github::SyncView::default();
     github::refresh_enabled(&mut inner);
     Ok(boot_of(&inner))
@@ -490,6 +585,34 @@ fn answer_approval(state: State<Shared>, id: u64, decision: String) -> Result<()
     if let Some(reply) = approval.reply.take() {
         let _ = reply.send(decision);
     }
+    Ok(())
+}
+
+/// What the seals found in the open vault, for the person to settle.
+#[tauri::command]
+fn pending_review(state: State<Shared>) -> Option<Check> {
+    let mut inner = lock(&state);
+    // The window asks now and then: this is how a change made outside is noticed.
+    let _ = inner.reload();
+    inner.review.clone()
+}
+
+/// The person's answer: the entries named in `undo` go back to the copy this
+/// device trusted, every other difference is accepted, and the vault is
+/// sealed as it then stands.
+#[tauri::command]
+fn settle_review(app: AppHandle, state: State<Shared>, undo: Vec<String>) -> Result<(), String> {
+    let mut inner = lock(&state);
+    // The file may have changed again since the list was shown.
+    inner.reload()?;
+    let Some(check) = inner.review.take() else { return Ok(()) };
+    let seal = inner.key.as_ref().ok_or("locked")?.seal_key().map_err(|e| e.to_string())?;
+    let trusted = inner.trusted_copy(&seal);
+    inner.vault.as_mut().ok_or("no vault")?.settle(&seal, trusted.as_ref(), &check, &undo);
+    inner.write()?;
+    inner.remember();
+    drop(inner);
+    github::after_change(&app, state.inner(), "review changes".into());
     Ok(())
 }
 
@@ -567,6 +690,7 @@ fn save_item(app: AppHandle, state: State<Shared>, form: ItemForm) -> Result<(),
     let mut inner = lock(&state);
     inner.reload()?;
     inner.unlocked()?;
+    inner.editable()?;
     let inner = &mut *inner;
     let key = inner.key.as_ref().unwrap();
     let vault = inner.vault.as_mut().unwrap();
@@ -637,6 +761,7 @@ fn delete_item(app: AppHandle, state: State<Shared>, name: String) -> Result<(),
     let mut inner = lock(&state);
     inner.reload()?;
     inner.unlocked()?;
+    inner.editable()?;
     inner.vault.as_mut().unwrap().remove(&name).map_err(|e| e.to_string())?;
     inner.save()?;
     github::after_change(&app, state.inner(), format!("remove {name}"));
@@ -730,6 +855,9 @@ async fn recover(app: AppHandle, state: State<'_, Shared>, recovery: String, new
     let _ = inner.config.save();
     inner.key = Some(key);
     inner.header_changed = false;
+    // The file may come from storage the owner does not control: check it
+    // before anything is sealed in their name.
+    inner.verify()?;
     inner.save()?;
     inner.spread_header()?;
     github::after_change(&app, state.inner(), "change passphrase".into());
@@ -768,6 +896,7 @@ fn folder_change(app: AppHandle, state: State<Shared>, from: String, to: String)
     let mut inner = lock(&state);
     inner.reload()?;
     inner.unlocked()?;
+    inner.editable()?;
     let vault = inner.vault.as_mut().unwrap();
     let (from, to) = (from.trim().to_string(), to.trim().to_string());
     let message = if from.is_empty() {
@@ -828,6 +957,7 @@ fn switch_vault(state: State<Shared>, file: String) -> Result<Boot, String> {
     inner.config.save().map_err(|e| e.to_string())?;
     inner.mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
     inner.vault = Some(vault);
+    inner.verify()?;
     Ok(boot_of(&inner))
 }
 
@@ -854,6 +984,7 @@ fn new_vault(app: AppHandle, state: State<Shared>, name: String) -> Result<Boot,
     inner.config.save().map_err(|e| e.to_string())?;
     inner.mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
     inner.vault = Some(vault);
+    inner.verify()?;
     let boot = boot_of(&inner);
     drop(inner);
     github::after_change(&app, state.inner(), format!("add vault {slug}"));
@@ -934,6 +1065,7 @@ fn main() {
             let mut inner = lock(&shared);
             let _ = inner.reload();
             inner.key = inner.vault.as_ref().and_then(|v| v.unlock(&pass).ok());
+            let _ = inner.verify();
         }
     }
 
@@ -984,6 +1116,8 @@ fn main() {
             use_synced_vault,
             pending_approvals,
             answer_approval,
+            pending_review,
+            settle_review,
             forget_allowed,
             list_folders,
             folder_change,

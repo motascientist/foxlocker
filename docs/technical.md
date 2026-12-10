@@ -57,6 +57,7 @@ fox status                      app running, unlocked, agent access on
 #!foxlocker 1
 #!recipient age1pq1…
 #!folder Infrastructure
+#!seal 12 m7Yc…
 
 ## Infrastructure
 
@@ -64,10 +65,11 @@ fox status                      app running, unlocked, agent access on
 #: title = DNS provider API
 #: expires = 2027-06-30
 #: updated = 2026-12-07T18:02:11Z
+#: seal = 4pQ0…
 DNS_API_TOKEN=sealed:YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IG1sa2VtNzY4eDI1NTE5…
 ```
 
-The values are standard age ciphertexts (base64, unpadded) holding `{"n": name, "v": value}`. The 24 words are the BIP-39 form of the 32-byte age identity. Opening a vault with the reference `age` tool instead of this app follows from that, but has not been verified yet.
+The values are standard age ciphertexts (base64, unpadded) holding `{"n": name, "v": value}`. The `seal` lines are the seal: an HMAC-SHA-256 of each entry (name, fields and value) and, in the header, of the list of sealed entries with a version number. The key of the seals is derived from the private key, so only the unlocked app can make them. What was changed, removed or added outside the app is shown for review at unlock. The 24 words are the BIP-39 form of the 32-byte age identity. Opening a vault with the reference `age` tool instead of this app follows from that, but has not been verified yet.
 
 ## Security
 

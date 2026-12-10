@@ -126,6 +126,30 @@ pub fn save_device_key(recipient: &str, wrapped: &str) -> std::io::Result<()> {
     std::fs::rename(beside, file)
 }
 
+/// Where this device keeps the last copy of a vault file it trusted: what
+/// the seals are compared with when a file comes back changed. One per key
+/// and file name. It holds what the vault file holds, nothing more.
+pub fn trusted_copy_file(recipient: &str, vault_file: &str) -> PathBuf {
+    let key = device_key_file(recipient);
+    let id = key.file_stem().and_then(|s| s.to_str()).unwrap_or("vault").to_string();
+    let name: String = vault_file.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+    dir().join("keys").join(format!("{id}.{name}.trusted"))
+}
+
+pub fn load_trusted_copy(recipient: &str, vault_file: &str) -> Option<String> {
+    std::fs::read_to_string(trusted_copy_file(recipient, vault_file)).ok()
+}
+
+pub fn save_trusted_copy(recipient: &str, vault_file: &str, text: &str) -> std::io::Result<()> {
+    let file = trusted_copy_file(recipient, vault_file);
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let beside = file.with_extension("trusted.new");
+    std::fs::write(&beside, text)?;
+    std::fs::rename(beside, file)
+}
+
 pub fn activity_file() -> PathBuf {
     dir().join("activity.jsonl")
 }

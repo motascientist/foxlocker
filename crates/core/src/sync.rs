@@ -134,6 +134,100 @@ pub fn sync(vault: &Path, message: &str) -> Result<(), String> {
     push(vault)
 }
 
+/// Joins two copies of a vault file that changed apart: what both started
+/// from (when known), ours, theirs. Returns the text to keep.
+pub type Join<'a> = &'a dyn Fn(Option<&str>, &str, &str) -> Result<String, String>;
+
+/// The exact text Git prints, not trimmed.
+fn text(dir: &Path, args: &[&str]) -> Option<String> {
+    let mut command = base();
+    command.arg("-C").arg(dir).args(args);
+    let output = command.output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8(output.stdout).ok()
+}
+
+/// Brings remote changes in, as `pull` does, but when both sides changed a
+/// vault file it is `join` that decides the result, not Git's line merge:
+/// a vault carries seals, and only its owner's app can make them.
+pub fn pull_joining(vault: &Path, join: Join) -> Result<(), String> {
+    let dir = dir_of(vault);
+    if run(&dir, &["ls-remote", "--heads", "origin"])?.is_empty() {
+        return Ok(());
+    }
+    run(&dir, &["fetch", "--quiet", "origin"])?;
+    let Ok(ours) = run(&dir, &["rev-parse", "--verify", "--quiet", "HEAD"]) else {
+        // Nothing committed here yet: there is nothing to join.
+        return pull(vault);
+    };
+    let branch = run(&dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let remote = format!("origin/{branch}");
+    let Ok(theirs) = run(&dir, &["rev-parse", "--verify", "--quiet", &remote]) else {
+        return Ok(());
+    };
+    let within = |inner: &str, outer: &str| run(&dir, &["merge-base", "--is-ancestor", inner, outer]).is_ok();
+    if within(&theirs, &ours) {
+        return Ok(());
+    }
+    if within(&ours, &theirs) {
+        return run(&dir, &["merge", "--ff-only", "--quiet", &remote]).map(|_| ());
+    }
+
+    // Both sides have commits the other lacks. Work out every vault file
+    // first, so nothing is touched if one of them cannot be joined.
+    let start = run(&dir, &["merge-base", &ours, &theirs]).ok();
+    let at = |commit: &str, file: &str| text(&dir, &["show", &format!("{commit}:./{file}")]);
+    let mut files: Vec<String> = text(&dir, &["ls-tree", "--name-only", &theirs])
+        .unwrap_or_default()
+        .lines()
+        .chain(text(&dir, &["ls-tree", "--name-only", &ours]).unwrap_or_default().lines())
+        .filter(|name| is_vault_name(name))
+        .map(String::from)
+        .collect();
+    files.sort();
+    files.dedup();
+    let mut joined: Vec<(String, String)> = Vec::new();
+    for file in files {
+        match (at(&ours, &file), at(&theirs, &file)) {
+            (Some(o), Some(t)) if o != t => {
+                let b = start.as_deref().and_then(|commit| at(commit, &file));
+                joined.push((file, join(b.as_deref(), &o, &t)?));
+            }
+            // A vault that exists only there comes as it is.
+            (None, Some(t)) => joined.push((file, t)),
+            _ => {}
+        }
+    }
+
+    // Git merges everything else; the vault files get the joined text.
+    let merged = run(&dir, &["merge", "--no-commit", "--no-ff", "--quiet", &remote]);
+    if run(&dir, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]).is_err() {
+        return merged.map(|_| ());
+    }
+    let finish = || -> Result<(), String> {
+        for (file, text) in &joined {
+            std::fs::write(dir.join(file), text).map_err(|e| e.to_string())?;
+            run(&dir, &["add", "--", &format!("./{file}")])?;
+        }
+        if !run(&dir, &["diff", "--name-only", "--diff-filter=U"])?.is_empty() {
+            return Err("conflict".into());
+        }
+        run(&dir, &["commit", "--quiet", "-m", "join changes made on two devices"]).map(|_| ())
+    };
+    finish().inspect_err(|_| {
+        let _ = run(&dir, &["merge", "--abort"]);
+    })
+}
+
+/// Commit (if needed), pull with `join`, push.
+pub fn sync_joining(vault: &Path, message: &str, join: Join) -> Result<(), String> {
+    commit(vault, message)?;
+    pull_joining(vault, join)?;
+    push(vault)
+}
+
 // ---- connecting a GitHub repository ---------------------------------------
 
 /// Accepts `owner/name`, `https://github.com/owner/name(.git)` or the SSH form.
@@ -247,6 +341,61 @@ mod tests {
         sync(&vault, "add Z").unwrap();
         let merged = std::fs::read_to_string(&vault).unwrap();
         assert!(merged.contains("Z=0") && merged.contains("B=2"), "{merged}");
+    }
+
+    #[test]
+    fn copies_that_changed_apart_are_joined_by_the_app_not_by_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let remote = tmp.path().join("remote.git");
+        let (here, there) = (tmp.path().join("here"), tmp.path().join("there"));
+        let git = |dir: &Path, args: &[&str]| run(dir, args).unwrap();
+        git(tmp.path(), &["init", "--quiet", "--bare", "-b", "main", remote.to_str().unwrap()]);
+        for dir in [&here, &there] {
+            git(tmp.path(), &["clone", "--quiet", remote.to_str().unwrap(), dir.to_str().unwrap()]);
+            for (key, value) in [("core.autocrlf", "false"), ("user.name", "t"), ("user.email", "t@example.com")] {
+                git(dir, &["config", key, value]);
+            }
+            git(dir, &["checkout", "--quiet", "-B", "main"]);
+        }
+        let never: Join = &|_, _, _| panic!("nothing to join");
+        // Lines both sides change every time, as the seal line is: Git alone would stop here.
+        let (ours, theirs) = (here.join(VAULT_FILE), there.join(VAULT_FILE));
+        std::fs::write(&ours, "seal 1\nA=1\n").unwrap();
+        sync_joining(&ours, "start", never).unwrap();
+        // One side ahead, the other untouched: taken as it is.
+        pull_joining(&theirs, never).unwrap();
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "seal 1\nA=1\n");
+
+        std::fs::write(&theirs, "seal 2 there\nA=1\nB=2\n").unwrap();
+        std::fs::write(there.join("notes.txt"), "a file that is not a vault\n").unwrap();
+        git(&there, &["add", "notes.txt"]);
+        git(&there, &["commit", "--quiet", "-m", "notes"]);
+        sync_joining(&theirs, "add B", never).unwrap();
+        std::fs::write(&ours, "seal 2 here\nA=1\nC=3\n").unwrap();
+        let seen = std::cell::RefCell::new(Vec::new());
+        let join: Join = &|base, ours, theirs| {
+            seen.borrow_mut().push((base.map(String::from), ours.to_string(), theirs.to_string()));
+            Ok("seal 3 joined\nA=1\nB=2\nC=3\n".to_string())
+        };
+        sync_joining(&ours, "add C", join).unwrap();
+        assert_eq!(
+            *seen.borrow(),
+            vec![(Some("seal 1\nA=1\n".to_string()), "seal 2 here\nA=1\nC=3\n".to_string(), "seal 2 there\nA=1\nB=2\n".to_string())]
+        );
+        assert_eq!(std::fs::read_to_string(&ours).unwrap(), "seal 3 joined\nA=1\nB=2\nC=3\n");
+        // What is not a vault is merged by Git, and the result reaches the other side.
+        assert!(here.join("notes.txt").exists());
+        pull_joining(&theirs, never).unwrap();
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "seal 3 joined\nA=1\nB=2\nC=3\n");
+
+        // A copy that cannot be joined leaves everything as it was.
+        std::fs::write(&theirs, "seal 4 there\n").unwrap();
+        sync_joining(&theirs, "x", never).unwrap();
+        std::fs::write(&ours, "seal 4 here\n").unwrap();
+        let refuse: Join = &|_, _, _| Err("no".into());
+        assert_eq!(sync_joining(&ours, "y", refuse), Err("no".to_string()));
+        assert_eq!(std::fs::read_to_string(&ours).unwrap(), "seal 4 here\n");
+        assert!(run(&here, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]).is_err());
     }
 
     #[test]

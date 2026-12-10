@@ -98,6 +98,8 @@ fn gate(inner: &crate::Inner) -> Option<Response> {
         Some(refused("locked", "the vault is locked"))
     } else if !inner.agent_on() {
         Some(refused("agent_off", "agent access is off"))
+    } else if inner.review.is_some() {
+        Some(refused("review", "the vault file changed outside the app: review the changes in the FoxLocker window"))
     } else {
         None
     }

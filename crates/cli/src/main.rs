@@ -223,6 +223,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 let item = vault.get_mut(&name).unwrap();
                 item.value = sealed;
                 item.updated = now();
+                item.seal.clear();
             }
             if !folder.is_empty() {
                 vault.add_folder(&folder);
@@ -281,6 +282,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             };
             let typed_in_app = new_value.is_none();
             let item = vault.get_mut(name).unwrap();
+            let before = item.clone();
             if let Some(v) = title { item.title = v.clone() }
             if let Some(v) = group { item.group = v.clone() }
             if let Some(v) = user { item.user = v.clone() }
@@ -290,6 +292,11 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             if let Some(v) = new_value {
                 item.value = v;
                 item.updated = now();
+            }
+            // This command holds no key: what it changes carries no seal, and
+            // waits for the person to confirm it in the app.
+            if *item != before {
+                item.seal.clear();
             }
             let request = Request::Ask {
                 name: name.clone(),

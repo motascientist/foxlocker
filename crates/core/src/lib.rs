@@ -11,6 +11,7 @@
 
 pub mod config;
 pub mod ipc;
+pub mod seal;
 pub mod sync;
 
 use std::fmt::Write as _;
@@ -150,6 +151,9 @@ pub struct Item {
     /// Free comments kept above the entry.
     pub comments: Vec<String>,
     pub value: Value,
+    /// Proof that the entry is as its owner left it (see `seal`). Empty for
+    /// an entry added while the vault was locked.
+    pub seal: String,
 }
 
 impl Item {
@@ -202,6 +206,10 @@ pub struct Vault {
     /// An entry's folder is its `group`.
     pub folders: Vec<String>,
     pub items: Vec<Item>,
+    /// Grows with every sealed save; lets a device notice an older copy.
+    pub seal_version: u64,
+    /// Seal of the list of sealed entries (see `seal`). Empty before the first.
+    pub seal_mac: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -283,6 +291,8 @@ impl Vault {
             name: String::new(),
             folders: Vec::new(),
             items: Vec::new(),
+            seal_version: 0,
+            seal_mac: String::new(),
         };
         Ok((vault, Key(identity)))
     }
@@ -338,6 +348,8 @@ impl Vault {
             name: name.trim().to_string(),
             folders: Vec::new(),
             items: Vec::new(),
+            seal_version: 0,
+            seal_mac: String::new(),
         }
     }
 
@@ -539,6 +551,7 @@ impl Vault {
         let mut identity = None;
         let mut vault_name = String::new();
         let mut folders: Vec<String> = Vec::new();
+        let (mut seal_version, mut seal_mac) = (0u64, String::new());
         let mut items: Vec<Item> = Vec::new();
         let mut group = String::new();
         let mut pending = blank_item();
@@ -557,6 +570,15 @@ impl Vault {
                     "identity" => identity = Some(v.trim().to_string()),
                     "name" => vault_name = v.trim().to_string(),
                     "folder" if !v.trim().is_empty() => folders.push(v.trim().to_string()),
+                    "seal" => {
+                        // A seal that cannot be read is no seal.
+                        if let Some((version, mac)) = v.trim().split_once(' ') {
+                            if let Ok(version) = version.parse() {
+                                seal_version = version;
+                                seal_mac = mac.trim().to_string();
+                            }
+                        }
+                    }
                     _ => {}
                 }
             } else if let Some(rest) = line.strip_prefix("##") {
@@ -572,6 +594,7 @@ impl Vault {
                         "kind" => pending.kind = v,
                         "expires" => pending.expires = v,
                         "updated" => pending.updated = v,
+                        "seal" => pending.seal = v,
                         _ => {}
                     }
                 }
@@ -611,6 +634,8 @@ impl Vault {
             name: vault_name,
             folders,
             items,
+            seal_version,
+            seal_mac,
         })
     }
 
@@ -626,6 +651,9 @@ impl Vault {
         }
         for folder in &self.folders {
             let _ = writeln!(out, "#!folder {folder}");
+        }
+        if !self.seal_mac.is_empty() {
+            let _ = writeln!(out, "#!seal {} {}", self.seal_version, self.seal_mac);
         }
 
         // Groups keep the order of first appearance; ungrouped entries go first.
@@ -656,6 +684,7 @@ impl Vault {
                     ("note", &i.note),
                     ("expires", &i.expires),
                     ("updated", &i.updated),
+                    ("seal", &i.seal),
                 ] {
                     if !v.is_empty() {
                         let _ = writeln!(out, "#: {k} = {}", escape(v));
@@ -710,6 +739,7 @@ pub fn blank_item() -> Item {
         updated: String::new(),
         comments: Vec::new(),
         value: Value::Plain(String::new()),
+        seal: String::new(),
     }
 }
 

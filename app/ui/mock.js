@@ -41,6 +41,12 @@ const MOCK = (() => {
     pending_approvals: () => (new URLSearchParams(location.search).get('sheet') === 'approve' ? [{ id: 1, command: 'python scripts/sync_invoices.py --month 2026-12', program: 'C:\\Python313\\python.exe', cwd: 'D:\\work\\invoices', names: ['PAYMENTS_SECRET_KEY', 'DATABASE_URL'] }] : []),
     answer_approval: () => {},
     forget_allowed: () => {},
+    pending_review: () => (new URLSearchParams(location.search).get('sheet') === 'review' ? { findings: [
+      { name: 'DATABASE_URL', title: 'Production database', change: 'changed', can_undo: true },
+      { name: 'NEW_API_TOKEN', title: '', change: 'added', can_undo: true },
+      { name: 'OLD_MAIL_PASSWORD', title: 'Mail — support', change: 'removed', can_undo: true },
+    ], rollback: false, unexplained: false, first_seal: false, stale: true } : null),
+    settle_review: () => {},
     list_folders: () => ['Diary', 'Teachings'],
     folder_change: () => {},
     list_vaults: () => [

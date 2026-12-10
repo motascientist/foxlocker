@@ -38,4 +38,5 @@ Names are `A-Z`, `0-9` and `_`. Renaming is done in the app, because the name is
 
 - Do not write commands whose purpose is to display a value (`fox run -- env`, `printenv`, `echo $NAME`).
 - Do not copy values into files, commit messages, logs or chat.
-- Do not edit `sealed:` payloads or the `#!` header lines of the vault file by hand. Titles, groups, comments and plain values may be edited as text.
+- Do not edit `sealed:` payloads, `seal` lines or the `#!` header lines of the vault file by hand.
+- Anything you add or change in the vault (with `fox set`, `fox import`, or by editing titles, groups and plain values as text) carries no seal. The person is shown the change in the app and has to confirm it; until then `fox run` is refused. Say so, and wait.
