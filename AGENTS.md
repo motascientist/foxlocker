@@ -34,9 +34,15 @@ fox check NAME                                              # filled? length and
 
 Names are `A-Z`, `0-9` and `_`. Renaming is done in the app, because the name is bound into the sealed value.
 
+With the app open and unlocked, a new entry is made by the app and can be used right away.
+
+Replacing or deleting an entry that exists (`fox set` on it, `fox import --replace`, `fox rm NAME`) asks the person in the app window, every time. The command waits for the answer. If it is denied, stop and say so.
+
+With the app closed or locked, only new entries can be added. They wait for the person to confirm them at the next unlock; until then `fox run` is refused. Replacing and deleting are refused: ask the person to open the app.
+
 ## Do not
 
 - Do not write commands whose purpose is to display a value (`fox run -- env`, `printenv`, `echo $NAME`).
 - Do not copy values into files, commit messages, logs or chat.
 - Do not edit `sealed:` payloads, `seal` lines or the `#!` header lines of the vault file by hand.
-- Anything you add or change in the vault (with `fox set`, `fox import`, or by editing titles, groups and plain values as text) carries no seal. The person is shown the change in the app and has to confirm it; until then `fox run` is refused. Say so, and wait.
+- Do not work around a refusal by editing the vault file as text. An edit made outside the app carries no seal: the person is shown it and has to confirm it, and until then `fox run` is refused.

@@ -27,6 +27,38 @@ pub enum Request {
     Ask { name: String, title: String, group: String, user: String, url: String },
     /// Length and age of a value, without the value.
     Check { name: String },
+    /// Create an entry or replace one. Replacing asks the person first.
+    Set {
+        name: String,
+        value: NewValue,
+        title: Option<String>,
+        group: Option<String>,
+        user: Option<String>,
+        url: Option<String>,
+        kind: Option<String>,
+        expires: Option<String>,
+    },
+    /// Delete an entry. Always asks the person first.
+    Remove { name: String },
+    /// Seal a list of entries. With `replace`, the ones that exist are
+    /// replaced (after the person agrees); without, they are left alone.
+    Import { entries: Vec<Imported>, group: String, kind: String, replace: bool },
+}
+
+/// The value of an entry made by `fox set`. A generated one is made in the
+/// app, so it never exists in the command's process.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "how", rename_all = "snake_case")]
+pub enum NewValue {
+    Generate { length: usize, symbols: bool },
+    Plain { text: String },
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Imported {
+    pub name: String,
+    pub value: String,
+    pub note: String,
 }
 
 /// What the caller may send after `Run`, while the program is running.
@@ -48,7 +80,9 @@ pub enum Response {
     Exit { code: i32 },
     Checked { length: usize, updated: String },
     Asked,
-    /// `code`: locked | agent_off | not_found | denied | error
+    /// What a `Set`, `Remove` or `Import` did, by entry name.
+    Changed { added: Vec<String>, replaced: Vec<String>, removed: Vec<String>, kept: Vec<String> },
+    /// `code`: locked | agent_off | review | not_found | denied | error
     Refused { code: String, message: String },
 }
 

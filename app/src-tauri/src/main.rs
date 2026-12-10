@@ -60,6 +60,8 @@ pub struct Inner {
 }
 
 pub struct Approval {
+    /// run | create | replace | remove
+    pub kind: String,
     /// The command line, for display.
     pub command: String,
     /// The file that will be started.
@@ -552,6 +554,7 @@ fn use_synced_vault(state: State<Shared>) -> Result<Boot, String> {
 #[derive(Serialize)]
 struct ApprovalView {
     id: u64,
+    kind: String,
     command: String,
     program: String,
     cwd: String,
@@ -564,7 +567,7 @@ fn pending_approvals(state: State<Shared>) -> Vec<ApprovalView> {
     let mut list: Vec<ApprovalView> = inner
         .approvals
         .iter()
-        .map(|(id, a)| ApprovalView { id: *id, command: a.command.clone(), program: a.program.clone(), cwd: a.cwd.clone(), names: a.names.clone() })
+        .map(|(id, a)| ApprovalView { id: *id, kind: a.kind.clone(), command: a.command.clone(), program: a.program.clone(), cwd: a.cwd.clone(), names: a.names.clone() })
         .collect();
     list.sort_by_key(|a| a.id);
     list
@@ -575,7 +578,9 @@ fn pending_approvals(state: State<Shared>) -> Vec<ApprovalView> {
 fn answer_approval(state: State<Shared>, id: u64, decision: String) -> Result<(), String> {
     let mut inner = lock(&state);
     let Some(mut approval) = inner.approvals.remove(&id) else { return Ok(()) };
-    if decision == "always" {
+    // Only running a program can be allowed from then on. A change to the
+    // vault is asked every time.
+    if decision == "always" && approval.kind == "run" {
         let key = approval.key.clone();
         if !inner.config.agent_allowed.contains(&key) {
             inner.config.agent_allowed.push(key);

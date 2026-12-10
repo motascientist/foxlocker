@@ -331,6 +331,18 @@ async function showApprovals() {
   const a = list[0];
   const names = a.names.slice(0, 40).map((n) => `<span>${esc(n)}</span>`).join('') + (a.names.length > 40 ? `<span>+${a.names.length - 40}</span>` : '');
   const button = (decision, label, primary) => `<button class="btn${primary ? ' primary' : ''}" data-act="approve" data-id="${a.id}" data-decision="${decision}">${label}</button>`;
+  if (a.kind !== 'run') {
+    // The fox command wants to change the vault itself. Asked every time.
+    const body = { create: 'changeCreate', replace: 'changeReplace', remove: 'changeRemove' }[a.kind];
+    $root.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog" aria-label="${t('changeTitle')}">
+      <h3>${icon('terminal', 18)} ${t('changeTitle')}</h3>
+      <div class="cmd">${esc(a.command)}</div>
+      <p>${t(body)}</p>
+      <div class="names">${names}</div>
+      <div class="dialog-actions">${button('deny', t('approveDeny'))}${button('once', t('changeAllow'), true)}</div>
+    </div>`;
+    return;
+  }
   $root.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog" aria-label="${t('approveTitle')}">
     <h3>${icon('terminal', 18)} ${t('approveTitle')}</h3>
     <div class="cmd">${esc(a.command)}</div>
@@ -761,7 +773,8 @@ async function openActivity() {
   const list = await invoke('activity');
   const body = list.length
     ? list.map((a) => {
-        const what = a.kind === 'ask' ? t('asked') : a.allowed ? t('used', a.names.length) : t('refused');
+        const done = { create: 'actCreated', replace: 'actReplaced', remove: 'actRemoved' }[a.kind];
+        const what = a.kind === 'ask' ? t('asked') : !a.allowed ? t('refused') : done ? t(done) : t('used', a.names.length);
         return `<div class="act ${a.allowed ? '' : 'no'}"><span class="glyph">${icon(a.kind === 'ask' ? 'edit' : a.allowed ? 'terminal' : 'x', 16)}</span><div class="txt">
           <div class="cmd">${esc(a.command || a.names[0] || '')}</div><div class="meta">${what} · ${ago(a.time)}</div>
           ${a.command && a.names.length ? `<div class="names">${a.names.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}</div></div>`;

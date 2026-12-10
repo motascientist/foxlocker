@@ -111,6 +111,16 @@ KNOWN = "known-value-7f3a9c21"
 (tmp / "known.env").write_text(f"KNOWN_SECRET={KNOWN}\n")
 code, out, err = fox("import", str(tmp / "known.env"))
 check("import seals a dotenv file with the vault locked", code == 0 and KNOWN not in vault.read_text(), out + err)
+# What exists is never replaced or deleted from the command alone.
+before = vault.read_text()
+code, out, err = fox("set", "API_TOKEN", "--generate")
+check("replacing a value is refused while the app is closed", code != 0 and "app open" in err and vault.read_text() == before, out + err)
+code, out, err = fox("rm", "API_TOKEN")
+check("so is deleting an entry", code != 0 and "app open" in err and vault.read_text() == before, out + err)
+code, out, err = fox("import", str(tmp / "known.env"), "--replace")
+check("and importing over entries that exist", code != 0 and "app open" in err and vault.read_text() == before, out + err)
+code, out, err = fox("import", str(tmp / "known.env"))
+check("an import without --replace leaves them as they were", code == 0 and "left as they were (1): KNOWN_SECRET" in out and vault.read_text() == before, out + err)
 code, out, err = fox("run", "--only", "API_TOKEN,API_HOST", "--", sys.executable, "-c", "print(1)")
 check("run is refused while the app is closed", code != 0 and "not running" in err, out + err)
 
@@ -180,6 +190,32 @@ try:
     client.close()
     check("the old request for clear values no longer exists", messages[-1]["result"] == "refused" and KNOWN.encode() not in raw, str(messages))
 
+    # --- changes go through the app: sealed there, and recorded ---
+    def line_of(name):
+        return next(line for line in vault.read_text().splitlines() if line.startswith(name + "="))
+
+    def all_sealed():
+        text = vault.read_text()
+        return "#!seal " in text and text.count("#: seal = ") == sum(1 for line in text.splitlines() if "=" in line and not line.startswith("#"))
+
+    code, out, err = fox("set", "MADE_WHILE_OPEN", "--generate", "--title", "Made by an agent")
+    check("a new entry is made by the app, already sealed", code == 0 and "MADE_WHILE_OPEN=sealed:" in vault.read_text() and all_sealed(), out + err)
+    code, out, err = fox("run", "--only", "MADE_WHILE_OPEN", "--", sys.executable, "-c", "import os; print(len(os.environ['MADE_WHILE_OPEN']))")
+    check("and can be used right away, with nothing to confirm", code == 0 and out.strip() == "24", out + err)
+    old = line_of("API_TOKEN")
+    code, out, err = fox("set", "API_TOKEN", "--generate")
+    check("replacing a value goes through the app", code == 0 and line_of("API_TOKEN") != old and all_sealed(), out + err)
+    code, out, err = fox("import", str(tmp / "known.env"), "--replace")
+    check("so does an import over entries that exist", code == 0 and "0 new, 1 replaced" in out and all_sealed(), out + err)
+    code, out, err = fox("run", "--only", "KNOWN_SECRET", "--", sys.executable, "-c", SHOW)
+    check("the imported value is the one in use", code == 0 and "v=[KNOWN_SECRET]" in out, out + err)
+    code, out, err = fox("rm", "MADE_WHILE_OPEN")
+    check("and deleting an entry", code == 0 and "MADE_WHILE_OPEN" not in vault.read_text() and all_sealed(), out + err)
+    code, out, err = fox("rm", "MADE_WHILE_OPEN")
+    check("an entry that is not there cannot be deleted", code != 0 and "not found" in err, out + err)
+    log = (home / "activity.jsonl").read_text()
+    check("every change is recorded by kind, without values", all(f'"kind":"{kind}"' in log for kind in ("create", "replace", "remove")) and KNOWN not in log)
+
     # --- a caller that goes away takes the program with it ---
     beat = tmp / "heartbeat"
     HEART = "import sys, time, pathlib\nfor i in range(600):\n    pathlib.Path(sys.argv[1]).write_text(str(i)); time.sleep(0.1)"
@@ -223,6 +259,37 @@ try:
             break
         time.sleep(0.1)
     check("a caller that leaves withdraws the request, and it is recorded as not allowed", '"allowed":false' in log and not ran.exists(), log)
+
+    # Deleting and replacing wait for the person, every time.
+    before = vault.read_text()
+    for request in ({"op": "remove", "name": "KNOWN_SECRET"},
+                    {"op": "set", "name": "KNOWN_SECRET", "value": {"how": "generate", "length": 24, "symbols": True}},
+                    {"op": "import", "entries": [{"name": "KNOWN_SECRET", "value": "overwritten", "note": ""}], "group": "", "kind": "", "replace": True}):
+        client = Pipe()
+        client.send(request)
+        time.sleep(0.8)
+        unchanged = vault.read_text() == before
+        client.close()
+        time.sleep(0.3)
+        check(f"{request['op']} on an entry that exists changes nothing before the person answers", unchanged and vault.read_text() == before)
+    # Creating does not, while agent access is on.
+    code, out, err = fox("set", "CREATED_FREELY", "--generate")
+    check("creating an entry is not asked while agent access is on", code == 0 and "CREATED_FREELY=sealed:" in vault.read_text(), out + err)
+finally:
+    app.kill()
+    app.wait()
+
+# --- unlocked, agent access off, a person has to answer ---
+app = start_app(False, approve=False)
+try:
+    before = vault.read_text()
+    client = Pipe()
+    client.send({"op": "set", "name": "NOT_ASKED_FOR", "value": {"how": "plain", "text": "x"}})
+    time.sleep(0.8)
+    unchanged = vault.read_text() == before
+    client.close()
+    time.sleep(0.3)
+    check("with agent access off, creating an entry waits for the person too", unchanged and vault.read_text() == before)
 finally:
     app.kill()
     app.wait()

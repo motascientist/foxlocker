@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use foxlocker_core::config::Config;
-use foxlocker_core::ipc::{self, Input, Request, Response};
+use foxlocker_core::ipc::{self, Imported, Input, NewValue, Request, Response};
 use foxlocker_core::{blank_item, generate, now, Recipe, Value, Vault};
 
 #[derive(Parser)]
@@ -181,56 +181,69 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         }
 
         Cmd::Import { file, group, kind, replace, no_notes } => {
-            let (path, mut vault) = load(&cli)?;
-            if let Some(pinned) = Config::load().pinned_recipient {
-                if pinned != vault.recipient {
-                    return Err("the key in the vault header changed since it was last unlocked on this machine. Unlock it in the FoxLocker window to confirm it is yours.".into());
-                }
-            }
+            let path = vault_path(&cli)?;
             let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
             let (pairs, mut unreadable) = parse_dotenv(&String::from_utf8_lossy(&bytes));
             let folder = group.clone().unwrap_or_default();
             let kind = if kind == "login" { String::new() } else { kind.clone() };
-            let (mut added, mut replaced, mut kept, mut with_note) = (0, 0, Vec::new(), 0);
+            let mut entries: Vec<Imported> = Vec::new();
             for (line, raw_name, value, comment) in pairs {
                 let name = raw_name.to_ascii_uppercase();
                 if !foxlocker_core::valid_name(&name) {
                     unreadable.push(line);
                     continue;
                 }
-                let exists = vault.get(&name).is_ok();
-                if exists && !*replace {
-                    kept.push(name);
-                    continue;
-                }
                 // The note travels inside the sealed value, never in clear.
                 let note = if *no_notes { String::new() } else { comment };
-                if !note.is_empty() {
-                    with_note += 1;
+                entries.push(Imported { name, value, note });
+            }
+            let noted: Vec<String> = entries.iter().filter(|e| !e.note.is_empty()).map(|e| e.name.clone()).collect();
+            let (added, replaced, kept) = if app_has(&path) {
+                // The app makes the change: it is sealed there, and replacing
+                // what exists is asked of the person first.
+                match ask(&Request::Import { entries, group: folder, kind, replace: *replace })? {
+                    Response::Changed { added, replaced, kept, .. } => (added, replaced, kept),
+                    other => return Err(refusal(other)),
                 }
-                let sealed = vault.seal_with_note(&name, &value, &note).map_err(|e| e.to_string())?;
-                if !exists {
+            } else {
+                // Locked or closed: new entries only, sealed with the public
+                // key. They wait for the person to confirm them at unlock.
+                let mut vault = Vault::load(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                same_key(&vault)?;
+                if *replace && entries.iter().any(|e| vault.get(&e.name).is_ok()) {
+                    return Err(needs_app("replacing entries that exist"));
+                }
+                let (mut added, mut kept) = (Vec::new(), Vec::new());
+                for Imported { name, value, note } in entries {
+                    if vault.get(&name).is_ok() {
+                        kept.push(name);
+                        continue;
+                    }
                     let mut item = blank_item();
                     item.name = name.clone();
                     item.title = name.clone();
                     item.group = folder.clone();
                     item.kind = kind.clone();
+                    item.value = vault.seal_with_note(&name, &value, &note).map_err(|e| e.to_string())?;
+                    item.updated = now();
                     vault.add(item).map_err(|e| e.to_string())?;
-                    added += 1;
-                } else {
-                    replaced += 1;
+                    added.push(name);
                 }
-                let item = vault.get_mut(&name).unwrap();
-                item.value = sealed;
-                item.updated = now();
-                item.seal.clear();
-            }
-            if !folder.is_empty() {
-                vault.add_folder(&folder);
-            }
-            vault.save(&path).map_err(|e| e.to_string())?;
+                if !folder.is_empty() {
+                    vault.add_folder(&folder);
+                }
+                vault.save(&path).map_err(|e| e.to_string())?;
+                if foxlocker_core::sync::enabled(&path) {
+                    match foxlocker_core::sync::sync(&path, &format!("import {} entries", added.len())) {
+                        Ok(()) => println!("synced"),
+                        Err(e) => eprintln!("fox: saved, but not synced: {e}"),
+                    }
+                }
+                (added, Vec::new(), kept)
+            };
+            let with_note = noted.iter().filter(|n| added.contains(n) || replaced.contains(n)).count();
             // Names and line numbers only: nothing here prints a value.
-            println!("imported: {added} new, {replaced} replaced, {with_note} with a note taken from the comments");
+            println!("imported: {} new, {} replaced, {with_note} with a note taken from the comments", added.len(), replaced.len());
             if !kept.is_empty() {
                 println!("already in the vault, left as they were ({}): {}", kept.len(), kept.join(", "));
             }
@@ -239,88 +252,96 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 let lines: Vec<String> = unreadable.iter().map(|n| n.to_string()).collect();
                 println!("lines not understood ({}): {}", lines.len(), lines.join(", "));
             }
-            if foxlocker_core::sync::enabled(&path) {
-                match foxlocker_core::sync::sync(&path, &format!("import {added} entries")) {
-                    Ok(()) => println!("synced"),
-                    Err(e) => eprintln!("fox: saved, but not synced: {e}"),
-                }
-            }
         }
 
         Cmd::Rm { name } => {
-            let (path, mut vault) = load(&cli)?;
-            vault.remove(name).map_err(|e| e.to_string())?;
-            vault.save(&path).map_err(|e| e.to_string())?;
-                push_change(&path, name);
-            println!("removed {name}");
+            // Deleting is never done from here: the app asks the person, makes
+            // the change and records it.
+            if !app_has(&vault_path(&cli)?) {
+                return Err(needs_app("removing an entry"));
+            }
+            match ask(&Request::Remove { name: name.clone() })? {
+                Response::Changed { .. } => println!("removed {name}"),
+                other => return Err(refusal(other)),
+            }
         }
 
         Cmd::Set { name, generate: gen, length, no_symbols, plain, title, group, user, url, kind, expires } => {
-            let (path, mut vault) = load(&cli)?;
-            // Sealing to a replaced public key would hand the value to someone else.
-            if let Some(pinned) = Config::load().pinned_recipient {
-                if pinned != vault.recipient {
-                    return Err("the key in the vault header changed since it was last unlocked on this machine. Unlock it in the FoxLocker window to confirm it is yours.".into());
-                }
-            }
             if !foxlocker_core::valid_name(name) {
                 return Err(foxlocker_core::Error::InvalidName(name.clone()).to_string());
             }
-            let exists = vault.get(name).is_ok();
-            if !exists {
-                let mut item = blank_item();
-                item.name = name.clone();
-                vault.add(item).map_err(|e| e.to_string())?;
-            }
-            let new_value = if let Some(p) = plain {
-                Some(Value::Plain(p.clone()))
-            } else if *gen {
-                let recipe = Recipe { length: *length, digits: true, symbols: !*no_symbols };
-                Some(vault.seal(name, &generate(recipe)).map_err(|e| e.to_string())?)
-            } else {
-                None
+            let path = vault_path(&cli)?;
+            let kind = kind.as_ref().map(|v| if v == "login" { String::new() } else { v.clone() });
+            let value = match (plain, *gen) {
+                (Some(text), _) => Some(NewValue::Plain { text: text.clone() }),
+                (None, true) => Some(NewValue::Generate { length: *length, symbols: !*no_symbols }),
+                (None, false) => None,
             };
-            let typed_in_app = new_value.is_none();
-            let item = vault.get_mut(name).unwrap();
-            let before = item.clone();
-            if let Some(v) = title { item.title = v.clone() }
-            if let Some(v) = group { item.group = v.clone() }
-            if let Some(v) = user { item.user = v.clone() }
-            if let Some(v) = url { item.url = v.clone() }
-            if let Some(v) = kind { item.kind = if v == "login" { String::new() } else { v.clone() } }
-            if let Some(v) = expires { item.expires = v.clone() }
-            if let Some(v) = new_value {
-                item.value = v;
-                item.updated = now();
-            }
-            // This command holds no key: what it changes carries no seal, and
-            // waits for the person to confirm it in the app.
-            if *item != before {
-                item.seal.clear();
-            }
-            let request = Request::Ask {
-                name: name.clone(),
-                title: item.title.clone(),
-                group: item.group.clone(),
-                user: item.user.clone(),
-                url: item.url.clone(),
-            };
-            if typed_in_app {
-                // The value is typed by a person in the app window, never here.
-                match ask(&request)? {
-                    Response::Asked => {
-                        println!("{name}: waiting for the value in the FoxLocker window")
+            match value {
+                None => {
+                    // The value is typed by a person in the app window, never
+                    // here. What the entry already says fills the form.
+                    let vault = Vault::load(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                    let now_is = vault.get(name).ok();
+                    let request = Request::Ask {
+                        name: name.clone(),
+                        title: title.clone().or_else(|| now_is.map(|i| i.title.clone())).unwrap_or_default(),
+                        group: group.clone().or_else(|| now_is.map(|i| i.group.clone())).unwrap_or_default(),
+                        user: user.clone().or_else(|| now_is.map(|i| i.user.clone())).unwrap_or_default(),
+                        url: url.clone().or_else(|| now_is.map(|i| i.url.clone())).unwrap_or_default(),
+                    };
+                    match ask(&request)? {
+                        Response::Asked => println!("{name}: waiting for the value in the FoxLocker window"),
+                        other => return Err(refusal(other)),
                     }
-                    other => return Err(refusal(other)),
                 }
-                if exists {
+                Some(value) if app_has(&path) => {
+                    // The app makes the entry: sealed there, recorded, and if
+                    // the entry exists the person is asked first.
+                    let request = Request::Set {
+                        name: name.clone(),
+                        value,
+                        title: title.clone(),
+                        group: group.clone(),
+                        user: user.clone(),
+                        url: url.clone(),
+                        kind,
+                        expires: expires.clone(),
+                    };
+                    match ask(&request)? {
+                        Response::Changed { .. } => println!("{name}: {}", if *gen { "generated and sealed" } else { "saved" }),
+                        other => return Err(refusal(other)),
+                    }
+                }
+                Some(value) => {
+                    // Locked or closed: a new entry only. It carries no seal
+                    // and waits for the person to confirm it at unlock.
+                    let mut vault = Vault::load(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                    // Sealing to a replaced public key would hand the value to someone else.
+                    same_key(&vault)?;
+                    if vault.get(name).is_ok() {
+                        return Err(needs_app("replacing an entry that exists"));
+                    }
+                    let mut item = blank_item();
+                    item.name = name.clone();
+                    item.title = title.clone().unwrap_or_default();
+                    item.group = group.clone().unwrap_or_default();
+                    item.user = user.clone().unwrap_or_default();
+                    item.url = url.clone().unwrap_or_default();
+                    item.kind = kind.unwrap_or_default();
+                    item.expires = expires.clone().unwrap_or_default();
+                    item.value = match value {
+                        NewValue::Generate { length, symbols } => {
+                            vault.seal(name, &generate(Recipe { length, digits: true, symbols })).map_err(|e| e.to_string())?
+                        }
+                        NewValue::Plain { text } => Value::Plain(text),
+                    };
+                    item.updated = now();
+                    vault.add(item).map_err(|e| e.to_string())?;
                     vault.save(&path).map_err(|e| e.to_string())?;
-                push_change(&path, name);
+                    push_change(&path, name);
+                    println!("{name}: {}", if *gen { "generated and sealed" } else { "saved" });
                 }
-            } else {
-                vault.save(&path).map_err(|e| e.to_string())?;
-                push_change(&path, name);
-                println!("{name}: {}", if *gen { "generated and sealed" } else { "saved" });
             }
         }
 
@@ -425,6 +446,29 @@ mod tests {
             ("MAIL_HOST", "Mail service (account 7)\nkeys from the panel"),
             ("LONE", ""),
         ]);
+    }
+}
+
+/// Is the app running, unlocked, and is the vault it has open this one?
+/// Then changes are made there, where they can be sealed and recorded.
+fn app_has(path: &std::path::Path) -> bool {
+    let Ok(Response::Status { unlocked: true, vault, .. }) = ask(&Request::Status) else { return false };
+    let same = |a: &std::path::Path, b: &std::path::Path| match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    };
+    same(path, std::path::Path::new(&vault))
+}
+
+fn needs_app(what: &str) -> String {
+    format!("{what} is done with the FoxLocker app open and unlocked: a person allows it there.")
+}
+
+/// Sealing to a replaced public key would hand the value to someone else.
+fn same_key(vault: &Vault) -> Result<(), String> {
+    match Config::load().pinned_recipient {
+        Some(pinned) if pinned != vault.recipient => Err("the key in the vault header changed since it was last unlocked on this machine. Unlock it in the FoxLocker window to confirm it is yours.".into()),
+        _ => Ok(()),
     }
 }
 

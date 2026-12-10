@@ -213,19 +213,29 @@ try:
         # The file changes outside the window while an entry is open.
         dotenv = tmp / "from-outside.env"
         dotenv.write_text("# from the dns panel\nDNS_API=tok_abc123\n", encoding="utf-8")
-        done = subprocess.run([str(BIN / "fox.exe"), "import", str(dotenv), "--replace"], env=fox_env, capture_output=True, text=True)
-        check("fox import seals the comment as the note", "1 with a note" in done.stdout and "dns panel" not in read_vault(), done.stdout + done.stderr)
+        def fox_change(decision, *args):
+            proc = subprocess.Popen([str(BIN / "fox.exe"), *args], env=fox_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            page.wait_for_selector("#approve-root .dialog", timeout=15000)
+            shown = page.inner_text("#approve-root .dialog")
+            always = page.locator("#approve-root [data-decision=always]").count()
+            page.click(f"#approve-root [data-decision={decision}]")
+            out, err = proc.communicate(timeout=40)
+            return proc.returncode, out, err, shown, always
 
-        # What was changed outside carries no seal: it waits for the person.
-        page.wait_for_selector("#review-root .dialog", timeout=15000)
-        shown = page.inner_text("#review-root .dialog")
-        check("a change made outside the window is shown for review", "DNS_API" in shown and "Changed" in shown, shown)
-        waiting = subprocess.run(ask_for, env=fox_env, capture_output=True, text=True, timeout=40)
-        check("and nothing is handed to a program until it is settled", waiting.returncode != 0 and "review" in waiting.stderr and "got" not in waiting.stdout, waiting.stdout + waiting.stderr)
-        page.click("[data-act=settleReview]")
-        check("confirming closes the review", until(lambda: page.locator("#review-root .dialog").count() == 0))
+        # Replacing or deleting an entry from the terminal is asked here, every time.
+        code, out, err, shown, always = fox_change("deny", "rm", "DNS_API")
+        check("deleting an entry from the terminal is asked in the window", "DNS_API" in shown and "delete" in shown and always == 0, shown)
+        check("denying leaves the entry where it is", code != 0 and "denied" in err and "DNS_API=sealed:" in read_vault(), out + err)
+        code, out, err, shown, always = fox_change("once", "import", str(dotenv), "--replace")
+        check("so is replacing one", "DNS_API" in shown and "replace" in shown and always == 0, shown)
+        check("fox import seals the comment as the note", code == 0 and "1 with a note" in out and "dns panel" not in read_vault(), out + err)
         sealed = read_vault()
-        check("and the vault is sealed again, entry by entry", "#!seal " in sealed and sealed.count("#: seal = ") == sealed.count("=sealed:"), sealed[:300])
+        check("what the app changed is sealed: there is nothing to review", "#!seal " in sealed and sealed.count("#: seal = ") == sealed.count("=sealed:") and page.locator("#review-root .dialog").count() == 0, sealed[:300])
+        page.click("[data-act=activity]")
+        # The sheet is filled a moment after the click.
+        listed = lambda: page.inner_text("#sheet-root")
+        check("both requests are listed in the activity", until(lambda: "Replaced by the fox command" in listed() and "refused" in listed() and "fox rm" in listed()), listed())
+        page.click(".sheet [data-act=closeSheet]")
 
         # Someone who can write the file points an entry at another site. Sealing
         # a value needs no key, so only the seal tells.
@@ -234,6 +244,8 @@ try:
         page.wait_for_selector("#review-root .dialog", timeout=15000)
         shown = page.inner_text("#review-root .dialog")
         check("an edit by someone without the key is found", "DNS_API" in shown and "Changed" in shown, shown)
+        waiting = subprocess.run(ask_for, env=fox_env, capture_output=True, text=True, timeout=40)
+        check("and nothing is handed to a program until it is settled", waiting.returncode != 0 and "review" in waiting.stderr and "got" not in waiting.stdout, waiting.stdout + waiting.stderr)
         page.check("#review-root [data-undo=DNS_API]")
         page.click("[data-act=settleReview]")
         check("undoing puts the entry back as this computer sealed it", until(lambda: real_url in read_vault() and "evil.example" not in read_vault()))
@@ -286,7 +298,7 @@ try:
         text = read_vault()
         check("renaming moves the entries along", "## Journal" in text and "Secret diary" not in text)
         page.click("[data-act=deleteFolder]")
-        check("deleting a folder keeps its entries", until(lambda: page.locator(".row[data-name=DAY_ONE]").count() == 1) and "Journal" not in read_vault())
+        check("deleting a folder keeps its entries", until(lambda: "Journal" not in read_vault()) and until(lambda: page.locator(".row[data-name=DAY_ONE]").count() == 1))
         check("the toggle for values that are not secrets is gone", page.locator("[data-act=toggleSecret]").count() == 0)
 
         page.click("[data-act=settings]")

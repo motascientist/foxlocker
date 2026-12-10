@@ -13,7 +13,8 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
-use foxlocker_core::ipc::{self, Input, Request, Response};
+use foxlocker_core::ipc::{self, Imported, Input, NewValue, Request, Response};
+use foxlocker_core::{blank_item, Recipe, Value};
 use tauri::{AppHandle, Emitter};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
@@ -71,6 +72,10 @@ async fn serve_one<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S
     match serde_json::from_str::<Request>(line.trim()) {
         Ok(Request::Run { args, names, cwd, env }) => {
             run(RunRequest { args, names, cwd, env }, read, write, &app, &shared).await;
+        }
+        Ok(request @ (Request::Set { .. } | Request::Remove { .. } | Request::Import { .. })) => {
+            let response = change(request, &mut read, &app, &shared).await;
+            send(&mut write, &response).await;
         }
         Ok(request) => {
             send(&mut write, &answer(request, &app, &shared)).await;
@@ -251,6 +256,234 @@ async fn pump<S: AsyncRead + Unpin>(source: S, stream: &'static str, masks: Vec<
     }
 }
 
+/// Puts a request in front of the person and waits for the answer. A caller
+/// that goes away withdraws it. `Err` says why it was not allowed.
+async fn ask_person<R: AsyncBufRead + Unpin + Send>(mut approval: Approval, read: &mut R, app: &AppHandle, shared: &Shared) -> Result<(), &'static str> {
+    let (reply, decision) = tokio::sync::oneshot::channel::<String>();
+    approval.reply = Some(reply);
+    let id = {
+        let mut inner = lock(shared);
+        inner.approval_seq += 1;
+        let id = inner.approval_seq;
+        inner.approvals.insert(id, approval);
+        id
+    };
+    bring_to_front(app);
+    let _ = app.emit("approve", ());
+    let gone = async {
+        // Input for a program may arrive early; only the end of the connection counts.
+        match read.fill_buf().await {
+            Ok(bytes) if !bytes.is_empty() => std::future::pending::<()>().await,
+            _ => {}
+        }
+    };
+    let decision = tokio::select! {
+        decision = tokio::time::timeout(APPROVAL_WAIT, decision) => Some(decision),
+        _ = gone => None,
+    };
+    lock(shared).approvals.remove(&id);
+    let _ = app.emit("approve", ());
+    match decision {
+        Some(Ok(Ok(d))) if d == "once" || d == "always" => Ok(()),
+        Some(Ok(_)) => Err("the request was denied in the FoxLocker window"),
+        Some(Err(_)) => Err("nobody answered the request in the FoxLocker window"),
+        None => Err("the request was withdrawn"),
+    }
+}
+
+/// What a `Set`, `Remove` or `Import` would do to the open vault.
+struct Plan {
+    /// create | replace | remove: what the person is asked, and what is recorded.
+    kind: &'static str,
+    command: &'static str,
+    /// Entries that exist and would be replaced or removed.
+    existing: Vec<String>,
+    created: Vec<String>,
+    /// Entries of an import that exist and are left alone.
+    kept: Vec<String>,
+}
+
+fn plan(request: &Request, vault: &foxlocker_core::Vault) -> Result<Plan, Response> {
+    let exists = |name: &str| vault.get(name).is_ok();
+    let valid = |name: &str| {
+        if foxlocker_core::valid_name(name) {
+            Ok(())
+        } else {
+            Err(refused("error", &foxlocker_core::Error::InvalidName(name.to_string()).to_string()))
+        }
+    };
+    let (mut existing, mut created, mut kept) = (Vec::new(), Vec::new(), Vec::new());
+    let (kind, command) = match request {
+        Request::Set { name, .. } => {
+            valid(name)?;
+            if exists(name) { existing.push(name.clone()) } else { created.push(name.clone()) }
+            (if exists(name) { "replace" } else { "create" }, "fox set")
+        }
+        Request::Remove { name } => {
+            if !exists(name) {
+                return Err(refused("not_found", &foxlocker_core::Error::NotFound(name.clone()).to_string()));
+            }
+            existing.push(name.clone());
+            ("remove", "fox rm")
+        }
+        Request::Import { entries, replace, .. } => {
+            for entry in entries {
+                valid(&entry.name)?;
+                let list = match (exists(&entry.name), replace) {
+                    (true, true) => &mut existing,
+                    (true, false) => &mut kept,
+                    (false, _) => &mut created,
+                };
+                if !list.contains(&entry.name) {
+                    list.push(entry.name.clone());
+                }
+            }
+            (if existing.is_empty() { "create" } else { "replace" }, "fox import")
+        }
+        _ => return Err(refused("error", "not a change")),
+    };
+    Ok(Plan { kind, command, existing, created, kept })
+}
+
+/// `fox set`, `fox rm`, `fox import`: the app makes the change, so it is
+/// sealed and recorded. Replacing or deleting what exists is asked every
+/// time; creating is asked only while agent access is off.
+async fn change<R: AsyncBufRead + Unpin + Send>(request: Request, read: &mut R, app: &AppHandle, shared: &Shared) -> Response {
+    let ready = |inner: &mut crate::Inner| -> Result<(), Response> {
+        inner.reload().map_err(|e| refused("error", &e))?;
+        if inner.key.is_none() {
+            return Err(refused("locked", "the vault is locked"));
+        }
+        inner.editable().map_err(|_| refused("review", "the vault file changed outside the app: review the changes in the FoxLocker window"))
+    };
+
+    // 1. What would it do, and does a person have to agree?
+    let (plan, waiting) = {
+        let mut inner = lock(shared);
+        if let Err(no) = ready(&mut inner) {
+            return no;
+        }
+        let plan = match plan(&request, inner.vault.as_ref().expect("ready")) {
+            Ok(plan) => plan,
+            Err(no) => return no,
+        };
+        let asking = !plan.existing.is_empty() || (!plan.created.is_empty() && !inner.agent_on());
+        let automatic = cfg!(debug_assertions) && std::env::var("FOX_DEV_APPROVE").is_ok();
+        let waiting = (asking && !automatic).then(|| Approval {
+            kind: plan.kind.into(),
+            command: plan.command.into(),
+            program: String::new(),
+            cwd: String::new(),
+            names: plan.existing.iter().chain(&plan.created).cloned().collect(),
+            key: String::new(),
+            reply: None,
+        });
+        (plan, waiting)
+    };
+    let touched: Vec<String> = plan.existing.iter().chain(&plan.created).cloned().collect();
+    let note = |shared: &Shared, allowed: bool| {
+        lock(shared).record(Activity {
+            time: foxlocker_core::now(),
+            kind: plan.kind.into(),
+            command: plan.command.into(),
+            names: touched.clone(),
+            allowed,
+        });
+        let _ = app.emit("activity", ());
+    };
+    if touched.is_empty() {
+        return Response::Changed { added: vec![], replaced: vec![], removed: vec![], kept: plan.kept };
+    }
+
+    // 2. Ask the person at the screen.
+    if let Some(approval) = waiting {
+        if let Err(message) = ask_person(approval, read, app, shared).await {
+            note(shared, false);
+            return refused("denied", message);
+        }
+    }
+
+    // 3. Make the change here, where it is sealed. The vault may have been
+    // locked or changed while waiting.
+    let outcome = {
+        let mut inner = lock(shared);
+        ready(&mut inner).and_then(|()| apply(&mut inner, request).map_err(|e| refused("error", &e)))
+    };
+    note(shared, outcome.is_ok());
+    match outcome {
+        Ok(()) => {
+            crate::github::after_change(app, shared, format!("{} {}", plan.kind, touched.join(", ")));
+            let (added, replaced, removed) = match plan.kind {
+                "remove" => (vec![], vec![], plan.existing),
+                _ => (plan.created, plan.existing, vec![]),
+            };
+            Response::Changed { added, replaced, removed, kept: plan.kept }
+        }
+        Err(no) => no,
+    }
+}
+
+fn apply(inner: &mut crate::Inner, request: Request) -> Result<(), String> {
+    let text = |e: foxlocker_core::Error| e.to_string();
+    let (Some(vault), Some(key)) = (inner.vault.as_mut(), inner.key.as_ref()) else { return Err("locked".into()) };
+    match request {
+        Request::Set { name, value, title, group, user, url, kind, expires } => {
+            let existed = vault.get(&name).is_ok();
+            let value = match value {
+                NewValue::Generate { length, symbols } => {
+                    // A new value keeps the note the entry had.
+                    let note = if existed { vault.open_note(key, &name).unwrap_or_default() } else { String::new() };
+                    let generated = foxlocker_core::generate(Recipe { length, digits: true, symbols });
+                    vault.seal_with_note(&name, &generated, &note).map_err(text)?
+                }
+                NewValue::Plain { text } => Value::Plain(text),
+            };
+            if !existed {
+                let mut item = blank_item();
+                item.name = name.clone();
+                vault.add(item).map_err(text)?;
+            }
+            let item = vault.get_mut(&name).map_err(text)?;
+            if let Some(v) = title { item.title = v }
+            if let Some(v) = group { item.group = v }
+            if let Some(v) = user { item.user = v }
+            if let Some(v) = url { item.url = v }
+            if let Some(v) = kind { item.kind = v }
+            if let Some(v) = expires { item.expires = v }
+            item.value = value;
+            item.updated = foxlocker_core::now();
+        }
+        Request::Remove { name } => {
+            vault.remove(&name).map_err(text)?;
+        }
+        Request::Import { entries, group, kind, replace } => {
+            for Imported { name, value, note } in entries {
+                let existed = vault.get(&name).is_ok();
+                if existed && !replace {
+                    continue;
+                }
+                let sealed = vault.seal_with_note(&name, &value, &note).map_err(text)?;
+                if !existed {
+                    let mut item = blank_item();
+                    item.name = name.clone();
+                    item.title = name.clone();
+                    item.group = group.clone();
+                    item.kind = kind.clone();
+                    vault.add(item).map_err(text)?;
+                }
+                let item = vault.get_mut(&name).map_err(text)?;
+                item.value = sealed;
+                item.updated = foxlocker_core::now();
+            }
+            if !group.is_empty() {
+                vault.add_folder(&group);
+            }
+        }
+        _ => return Err("not a change".into()),
+    }
+    inner.save()
+}
+
 /// Checks the request and, unless it was allowed before, asks the person.
 async fn grant<R: AsyncBufRead + Unpin + Send>(request: &RunRequest, read: &mut R, app: &AppHandle, shared: &Shared) -> Result<Granted, Response> {
     let command = ipc::display_command(&request.args);
@@ -283,52 +516,21 @@ async fn grant<R: AsyncBufRead + Unpin + Send>(request: &RunRequest, read: &mut 
         let key = ipc::allow_key(&inner.file_name().unwrap_or_default(), &program, &request.args, &request.cwd, &wanted);
         let allowed_before = inner.config.agent_allowed.contains(&key);
         let automatic = cfg!(debug_assertions) && std::env::var("FOX_DEV_APPROVE").is_ok();
-        let waiting = if allowed_before || automatic {
-            None
-        } else {
-            let (reply, decision) = tokio::sync::oneshot::channel::<String>();
-            inner.approval_seq += 1;
-            let id = inner.approval_seq;
-            inner.approvals.insert(
-                id,
-                Approval {
-                    command: command.clone(),
-                    program: program.display().to_string(),
-                    cwd: request.cwd.clone(),
-                    names: wanted.clone(),
-                    key,
-                    reply: Some(reply),
-                },
-            );
-            Some((id, decision))
-        };
+        let waiting = (!allowed_before && !automatic).then(|| Approval {
+            kind: "run".into(),
+            command: command.clone(),
+            program: program.display().to_string(),
+            cwd: request.cwd.clone(),
+            names: wanted.clone(),
+            key,
+            reply: None,
+        });
         (program, wanted, waiting)
     };
 
-    // 2. Ask the person at the screen. A caller that goes away withdraws the request.
-    if let Some((id, decision)) = waiting {
-        bring_to_front(app);
-        let _ = app.emit("approve", ());
-        let gone = async {
-            // Input for the program may arrive early; only the end of the connection counts.
-            match read.fill_buf().await {
-                Ok(bytes) if !bytes.is_empty() => std::future::pending::<()>().await,
-                _ => {}
-            }
-        };
-        let decision = tokio::select! {
-            decision = tokio::time::timeout(APPROVAL_WAIT, decision) => Some(decision),
-            _ = gone => None,
-        };
-        lock(shared).approvals.remove(&id);
-        let _ = app.emit("approve", ());
-        let denied = match decision {
-            Some(Ok(Ok(d))) if d == "once" || d == "always" => None,
-            Some(Ok(_)) => Some("the request was denied in the FoxLocker window"),
-            Some(Err(_)) => Some("nobody answered the request in the FoxLocker window"),
-            None => Some("the request was withdrawn"),
-        };
-        if let Some(message) = denied {
+    // 2. Ask the person at the screen.
+    if let Some(approval) = waiting {
+        if let Err(message) = ask_person(approval, read, app, shared).await {
             record(shared, app, &command, wanted, false);
             return Err(refused("denied", message));
         }
@@ -369,7 +571,7 @@ fn answer(request: Request, app: &AppHandle, shared: &Shared) -> Response {
             vault: inner.path().map(|p| p.display().to_string()).unwrap_or_default(),
         },
 
-        Request::Run { .. } => refused("error", "handled elsewhere"),
+        Request::Run { .. } | Request::Set { .. } | Request::Remove { .. } | Request::Import { .. } => refused("error", "handled elsewhere"),
 
         Request::Check { name } => {
             if let Some(no) = gate(&inner) {
