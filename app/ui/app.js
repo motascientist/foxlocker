@@ -334,6 +334,7 @@ async function showApprovals() {
   $root.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog" aria-label="${t('approveTitle')}">
     <h3>${icon('terminal', 18)} ${t('approveTitle')}</h3>
     <div class="cmd">${esc(a.command)}</div>
+    <dl class="where"><dt>${t('approveProgram')}</dt><dd>${esc(a.program)}</dd><dt>${t('approveFolder')}</dt><dd>${esc(a.cwd)}</dd></dl>
     <p>${t('approveBody')}</p>
     <div class="names">${names}</div>
     <div class="dialog-actions">${button('deny', t('approveDeny'))}${button('always', t('approveAlways'))}${button('once', t('approveOnce'), true)}</div>

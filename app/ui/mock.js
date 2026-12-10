@@ -38,7 +38,7 @@ const MOCK = (() => {
     boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, synced_elsewhere: false, config, version: '0.1.0', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
     note_of: ({ name }) => items.find((i) => i.name === name)?.note || '',
     use_synced_vault: () => api.boot(),
-    pending_approvals: () => (new URLSearchParams(location.search).get('sheet') === 'approve' ? [{ id: 1, command: 'python scripts/sync_invoices.py --month 2026-12', names: ['PAYMENTS_SECRET_KEY', 'DATABASE_URL'] }] : []),
+    pending_approvals: () => (new URLSearchParams(location.search).get('sheet') === 'approve' ? [{ id: 1, command: 'python scripts/sync_invoices.py --month 2026-12', program: 'C:\\Python313\\python.exe', cwd: 'D:\\work\\invoices', names: ['PAYMENTS_SECRET_KEY', 'DATABASE_URL'] }] : []),
     answer_approval: () => {},
     forget_allowed: () => {},
     list_folders: () => ['Diary', 'Teachings'],

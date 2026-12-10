@@ -43,7 +43,7 @@ fox check API_KEY               filled? length and date
 fox status                      app running, unlocked, agent access on
 ```
 
-`run` works while the app is unlocked and **Agent access** is on. Before a command receives anything, the window shows the command line and the entries it asks for: **Allow once**, **Always allow this command** or **Deny**. Each use is listed under **Activity**. Values that show up in the program's output are replaced with `[NAME]`.
+`run` works while the app is unlocked and **Agent access** is on. The app starts the command itself, in the caller's folder and with the caller's environment, and sends its output back to `fox`; the values never pass through the terminal's process. Before a command is started, the window shows the command line, the program file, the folder and the entries it asks for: **Allow once**, **Always allow this command** or **Deny**. Each use is listed under **Activity**. Values that show up in the program's output are replaced with `[NAME]`.
 
 | Approval | Activity |
 |---|---|

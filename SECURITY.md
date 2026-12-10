@@ -39,15 +39,19 @@ The device profile holds the key wrapped with the passphrase. Someone with the d
 
 What holds:
 
-- The command has no operation that returns a value. It returns names, lengths and dates.
-- Nothing is handed over silently. The window shows the command line and the entries requested, and the person allows it once, allows that exact command and set of entries from then on, or denies it.
-- Values travel from the app to the `fox` process over a local pipe and from there into the environment of the child process only.
+- No request on the local pipe returns a value, to the `fox` command or to anything else that connects. The pipe returns names, lengths, dates and the output of programs.
+- **The app starts the program.** `fox run` sends the arguments, the folder and the environment of the caller; the app starts the program with the values in its environment and sends back what it wrote. The values never enter the `fox` process or the process that called it. (Up to version 0.1 the values were sent to whoever asked on the pipe, and that process started the program.)
+- Nothing is started silently. The window shows the command line, the file that will be started, the folder and the entries requested, and the person allows it once, allows it from then on, or denies it.
+- "From then on" means the same program file, the same arguments one by one, the same folder and the same entries. Requests allowed by version 0.1 are not carried over.
 - `run` is refused while the vault is locked or **Agent access** is off. Every request is recorded with its command line.
-- Sealed values found in the child's output are replaced with `[NAME]`.
+- Sealed values found in the program's output are replaced with `[NAME]` before the output leaves the app.
+- If the caller goes away (closed terminal, Ctrl+C), the program is ended. On Windows, so is everything it started.
 
 What does not hold:
 
 - **A program that was allowed is trusted with what it received.** It can encode its output to avoid masking, or write the values to a file or the network. The prompt shows a command line, not what the program will do.
+- **Allowing a command from then on trusts the files it runs.** `python job.py` is allowed as a command line; whoever can edit `job.py`, or the program file itself, decides what runs with the values next time. Use it only for programs the agent cannot change.
+- **The environment comes from the caller.** Variables such as `PYTHONPATH` or `NODE_OPTIONS` change what an interpreter loads. They are not shown in the prompt.
 - **The prompt can be answered by anything that controls the screen.** Malware running as the user can click.
 - The activity list lets the owner see what ran, allowed or denied.
 

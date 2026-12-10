@@ -1,16 +1,17 @@
 //! `fox`: the side of the vault meant for scripts and AI agents.
 //!
-//! It can list names, add or rotate sealed values and run a command with
-//! the values in its environment. It has no command that prints a secret:
-//! reading one is done by a person, in the app.
+//! It can list names, add or rotate sealed values and ask the app to run a
+//! command with the values in its environment. It never holds a value: the
+//! app starts the command and sends back its output, masked. Reading a
+//! secret is done by a person, in the app.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use foxlocker_core::config::Config;
-use foxlocker_core::ipc::{self, Request, Response};
+use foxlocker_core::ipc::{self, Input, Request, Response};
 use foxlocker_core::{blank_item, generate, now, Recipe, Value, Vault};
 
 #[derive(Parser)]
@@ -320,38 +321,19 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             if only.is_none() && !*all {
                 return Err("name the entries the command needs: --only A,B (or --all for the whole vault)".into());
             }
-            let request = Request::Resolve { names: only.clone(), command: command.join(" ") };
-            let env = match ask(&request)? {
-                Response::Values { env } => env,
-                other => return Err(refusal(other)),
+            // The app starts the program and sends back what it writes. The
+            // values stay there: this process never holds one.
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            let request = Request::Run {
+                args: command.clone(),
+                names: only.clone(),
+                cwd: cwd.to_string_lossy().into_owned(),
+                env: std::env::vars_os()
+                    .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+                    .collect(),
             };
-            let mut child = Command::new(&command[0])
-                .args(&command[1..])
-                .envs(&env)
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .map_err(|e| format!("{}: {e}", command[0]))?;
-
-            // Values that reach the output are replaced by their names. This
-            // catches accidents, not a program that encodes what it prints.
-            let sealed: Vec<String> = load(&cli)
-                .map(|(_, v)| v.items.iter().filter(|i| i.is_sealed()).map(|i| i.name.clone()).collect())
-                .unwrap_or_default();
-            let masks: Vec<(String, String)> = env
-                .iter()
-                .filter(|(k, v)| v.len() >= 6 && sealed.contains(k))
-                .map(|(k, v)| (v.clone(), format!("[{k}]")))
-                .collect();
-            let out = child.stdout.take().unwrap();
-            let err = child.stderr.take().unwrap();
-            let m2 = masks.clone();
-            let t1 = std::thread::spawn(move || pump(out, std::io::stdout(), &masks));
-            let t2 = std::thread::spawn(move || pump(err, std::io::stderr(), &m2));
-            let status = child.wait().map_err(|e| e.to_string())?;
-            let _ = t1.join();
-            let _ = t2.join();
-            return Ok(ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8));
+            let code = run_in_app(&request)?;
+            return Ok(ExitCode::from(code.clamp(0, 255) as u8));
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -449,25 +431,111 @@ fn push_change(path: &std::path::Path, name: &str) {
     }
 }
 
-fn pump(source: impl Read, mut sink: impl Write, masks: &[(String, String)]) {
-    let mut reader = BufReader::new(source);
-    let mut buf = Vec::new();
-    loop {
-        buf.clear();
-        match reader.read_until(b'\n', &mut buf) {
-            Ok(0) | Err(_) => break,
-            Ok(_) => {
-                let mut line = String::from_utf8_lossy(&buf).into_owned();
-                for (value, label) in masks {
-                    if line.contains(value.as_str()) {
-                        line = line.replace(value.as_str(), label);
-                    }
-                }
-                let _ = sink.write_all(line.as_bytes());
-                let _ = sink.flush();
-            }
+fn app_closed() -> String {
+    "the FoxLocker app is not running. Open it and unlock the vault.".to_string()
+}
+
+#[cfg(windows)]
+async fn connect() -> Result<tokio::net::windows::named_pipe::NamedPipeClient, String> {
+    use tokio::net::windows::named_pipe::ClientOptions;
+    // Every instance of the pipe may be taken for an instant while the app
+    // serves another request (ERROR_PIPE_BUSY).
+    for _ in 0..40 {
+        match ClientOptions::new().open(ipc::endpoint()) {
+            Ok(pipe) => return Ok(pipe),
+            Err(e) if e.raw_os_error() == Some(231) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            Err(_) => break,
         }
     }
+    Err(app_closed())
+}
+
+#[cfg(unix)]
+async fn connect() -> Result<tokio::net::UnixStream, String> {
+    tokio::net::UnixStream::connect(ipc::endpoint()).await.map_err(|_| app_closed())
+}
+
+/// `fox run`: asks the app to run the program, forwards this process's
+/// standard input to it and prints what comes back. Returns the exit code.
+fn run_in_app(request: &Request) -> Result<i32, String> {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_io().build().map_err(|e| e.to_string())?;
+    runtime.block_on(async {
+        let (read, mut write) = tokio::io::split(connect().await?);
+        let mut line = serde_json::to_string(request).unwrap();
+        line.push('\n');
+        write.write_all(line.as_bytes()).await.map_err(|e| e.to_string())?;
+        write.flush().await.map_err(|e| e.to_string())?;
+
+        // Standard input is read on a plain thread: a read from a terminal
+        // cannot be interrupted, and must not keep the command from ending.
+        let (chunks, mut inbox) = tokio::sync::mpsc::channel::<Option<Vec<u8>>>(8);
+        std::thread::spawn(move || {
+            let mut stdin = std::io::stdin().lock();
+            let mut buf = [0u8; 8192];
+            loop {
+                match stdin.read(&mut buf) {
+                    Ok(0) | Err(_) => {
+                        let _ = chunks.blocking_send(None);
+                        return;
+                    }
+                    Ok(n) => {
+                        if chunks.blocking_send(Some(buf[..n].to_vec())).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+        });
+        let input = async {
+            while let Some(chunk) = inbox.recv().await {
+                let ended = chunk.is_none();
+                let message = match chunk {
+                    Some(bytes) => Input::Stdin { data: ipc::encode(&bytes) },
+                    None => Input::StdinEnd,
+                };
+                let mut line = serde_json::to_string(&message).unwrap();
+                line.push('\n');
+                if write.write_all(line.as_bytes()).await.is_err() || write.flush().await.is_err() || ended {
+                    break;
+                }
+            }
+            // The connection stays open: closing it would tell the app we left.
+            std::future::pending::<()>().await
+        };
+        let output = async {
+            let mut read = tokio::io::BufReader::new(read);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match read.read_line(&mut line).await {
+                    Ok(0) | Err(_) => return Err("the FoxLocker app closed before the command ended".to_string()),
+                    Ok(_) => {}
+                }
+                match serde_json::from_str::<Response>(line.trim()).map_err(|e| format!("bad answer from the app: {e}"))? {
+                    Response::Output { stream, data } => {
+                        let bytes = ipc::decode(&data).unwrap_or_default();
+                        if stream == "err" {
+                            let mut sink = std::io::stderr().lock();
+                            let _ = sink.write_all(&bytes);
+                            let _ = sink.flush();
+                        } else {
+                            let mut sink = std::io::stdout().lock();
+                            let _ = sink.write_all(&bytes);
+                            let _ = sink.flush();
+                        }
+                    }
+                    Response::Exit { code } => return Ok(code),
+                    other => return Err(refusal(other)),
+                }
+            }
+        };
+        tokio::select! {
+            code = output => code,
+            _ = input => unreachable!("input never ends"),
+        }
+    })
 }
 
 fn refusal(response: Response) -> String {

@@ -2,33 +2,62 @@
 //!
 //! The app holds the unlocked key in memory and listens on a local pipe
 //! (Windows named pipe, remote clients rejected) or a 0600 Unix socket.
-//! One JSON request per connection, one JSON response.
+//! One JSON request per connection, one JSON line per message.
+//!
+//! No message carries a sealed value out of the app. `run` is carried out by
+//! the app itself: it starts the program, and the connection brings back
+//! only what the program wrote, with the values masked.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
+use base64::engine::general_purpose::STANDARD_NO_PAD as B64;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Request {
     Status,
-    /// Clear values for a child process. `names: None` = every sealed entry.
-    Resolve { names: Option<Vec<String>>, command: String },
+    /// Run `args` with the named entries in its environment. `names: None` =
+    /// every entry but the notes. `cwd` and `env` are those of the caller.
+    /// Answered with `Output` messages and one final `Exit`.
+    Run { args: Vec<String>, names: Option<Vec<String>>, cwd: String, env: BTreeMap<String, String> },
     /// Ask the person at the screen to type a value for `name`.
     Ask { name: String, title: String, group: String, user: String, url: String },
     /// Length and age of a value, without the value.
     Check { name: String },
 }
 
+/// What the caller may send after `Run`, while the program is running.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Input {
+    /// Bytes for the program's standard input (`encode`d).
+    Stdin { data: String },
+    StdinEnd,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum Response {
     Status { unlocked: bool, agent_access: bool, vault: String },
-    Values { env: BTreeMap<String, String> },
+    /// Bytes the program wrote (`encode`d), already masked. `stream`: out | err
+    Output { stream: String, data: String },
+    /// The program ended. Last message of a `Run`.
+    Exit { code: i32 },
     Checked { length: usize, updated: String },
     Asked,
-    /// `code`: locked | agent_off | not_found | error
+    /// `code`: locked | agent_off | not_found | denied | error
     Refused { code: String, message: String },
+}
+
+pub fn encode(bytes: &[u8]) -> String {
+    B64.encode(bytes)
+}
+
+pub fn decode(text: &str) -> Option<Vec<u8>> {
+    B64.decode(text).ok()
 }
 
 pub fn endpoint() -> String {
@@ -45,5 +74,167 @@ pub fn endpoint() -> String {
     } else {
         let base = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
         format!("{base}/foxlocker-{user}.sock")
+    }
+}
+
+// ---- running a program on behalf of the caller ---------------------------
+
+/// The file a program name stands for, as the caller's shell would find it:
+/// a path is taken from the caller's folder, a bare name is searched in the
+/// caller's `PATH`. The person approves this file, not the name typed.
+pub fn resolve_program(program: &str, cwd: &Path, env: &BTreeMap<String, String>) -> Option<PathBuf> {
+    if program.is_empty() {
+        return None;
+    }
+    let with_extensions = |base: PathBuf| -> Option<PathBuf> {
+        if base.is_file() {
+            return Some(base);
+        }
+        if cfg!(windows) {
+            for ext in [".exe", ".com", ".cmd", ".bat"] {
+                let mut name = base.clone().into_os_string();
+                name.push(ext);
+                let candidate = PathBuf::from(name);
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+            }
+        }
+        None
+    };
+    if program.contains('/') || (cfg!(windows) && (program.contains('\\') || program.contains(':'))) {
+        let path = Path::new(program);
+        let path = if path.is_absolute() { path.to_path_buf() } else { cwd.join(path) };
+        return with_extensions(path);
+    }
+    // Windows keeps the variable as `Path`; names of variables are caseless there.
+    let path_var = env
+        .iter()
+        .find(|(k, _)| if cfg!(windows) { k.eq_ignore_ascii_case("PATH") } else { k.as_str() == "PATH" })
+        .map(|(_, v)| v.as_str())
+        .unwrap_or("");
+    std::env::split_paths(path_var)
+        .filter(|dir| dir.is_absolute())
+        .find_map(|dir| with_extensions(dir.join(program)))
+}
+
+/// The command line as one readable string, for the approval window and the
+/// activity list. Arguments with spaces or quotes are quoted.
+pub fn display_command(args: &[String]) -> String {
+    args.iter()
+        .map(|arg| {
+            if !arg.is_empty() && !arg.chars().any(|c| c.is_whitespace() || c == '"') {
+                arg.clone()
+            } else {
+                format!("\"{}\"", arg.replace('\\', "\\\\").replace('"', "\\\""))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// One always-allowed request: this vault, this program file, these exact
+/// arguments, this folder, these entries. Nothing in it is joined with
+/// separators the caller could forge.
+pub fn allow_key(vault_file: &str, program: &Path, args: &[String], cwd: &str, names: &[String]) -> String {
+    let mut names = names.to_vec();
+    names.sort();
+    // An array, so the text does not depend on how a map orders its keys.
+    let key = serde_json::json!([vault_file, program.to_string_lossy(), args, cwd, names]);
+    format!("{ALLOW_PREFIX}{key}")
+}
+
+/// Keys written before the app ran the programs itself do not start with
+/// this, and are dropped: they were granted to whoever asked on the pipe.
+pub const ALLOW_PREFIX: &str = "v2:";
+
+/// Replaces every occurrence of each value with its label.
+pub fn mask(line: &[u8], masks: &[(Vec<u8>, Vec<u8>)]) -> Vec<u8> {
+    let mut out = line.to_vec();
+    for (value, label) in masks {
+        if value.is_empty() || out.len() < value.len() {
+            continue;
+        }
+        let mut replaced = Vec::with_capacity(out.len());
+        let mut i = 0;
+        while i < out.len() {
+            if out[i..].starts_with(value) {
+                replaced.extend_from_slice(label);
+                i += value.len();
+            } else {
+                replaced.push(out[i]);
+                i += 1;
+            }
+        }
+        out = replaced;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_are_masked_wherever_they_appear() {
+        let masks = vec![(b"s3cr3t-value".to_vec(), b"[TOKEN]".to_vec()), (b"hunter22".to_vec(), b"[PASS]".to_vec())];
+        assert_eq!(mask(b"a=s3cr3t-value b=s3cr3t-value\n", &masks), b"a=[TOKEN] b=[TOKEN]\n");
+        assert_eq!(mask(b"hunter22s3cr3t-value", &masks), b"[PASS][TOKEN]");
+        assert_eq!(mask(b"nothing here\n", &masks), b"nothing here\n");
+        assert_eq!(mask(b"\xff\xfehunter22\xff", &masks), b"\xff\xfe[PASS]\xff");
+        assert_eq!(mask(b"short", &masks), b"short");
+    }
+
+    #[test]
+    fn command_lines_show_where_arguments_end() {
+        let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(display_command(&args(&["python", "job.py", "--month", "2026-12"])), "python job.py --month 2026-12");
+        assert_eq!(display_command(&args(&["python", "-c", "print(1)"])), "python -c print(1)");
+        // One argument with a space is not two arguments.
+        assert_eq!(display_command(&args(&["run", "a b"])), "run \"a b\"");
+        assert_ne!(display_command(&args(&["run", "a b"])), display_command(&args(&["run", "a", "b"])));
+        assert_eq!(display_command(&args(&["echo", ""])), "echo \"\"");
+    }
+
+    #[test]
+    fn an_allowed_request_is_exact() {
+        let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let names = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let program = Path::new("/usr/bin/python");
+        let key = allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["B", "A"]));
+        assert!(key.starts_with(ALLOW_PREFIX));
+        // The order of the entries does not matter; everything else does.
+        assert_eq!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A", "B"])));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py", "x"]), "/work", &names(&["A", "B"])));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python job.py"]), "/work", &names(&["A", "B"])));
+        assert_ne!(key, allow_key("vault.fox.env", Path::new("/tmp/python"), &args(&["python", "job.py"]), "/work", &names(&["A", "B"])));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/elsewhere", &names(&["A", "B"])));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A"])));
+        assert_ne!(key, allow_key("other.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A", "B"])));
+    }
+
+    #[test]
+    fn a_program_is_found_in_the_callers_folder_or_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("bin");
+        let work = dir.path().join("work");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&work).unwrap();
+        let tool = if cfg!(windows) { "tool.exe" } else { "tool" };
+        std::fs::write(bin.join(tool), "").unwrap();
+        std::fs::write(work.join(tool), "").unwrap();
+        let path_name = if cfg!(windows) { "Path" } else { "PATH" };
+        let env: BTreeMap<String, String> = [(path_name.to_string(), bin.display().to_string())].into();
+
+        // A bare name is searched in the caller's PATH, not in its folder.
+        assert_eq!(resolve_program("tool", &work, &env), Some(bin.join(tool)));
+        // A path is taken from the caller's folder.
+        let local = if cfg!(windows) { r".\tool" } else { "./tool" };
+        assert_eq!(resolve_program(local, &work, &env).map(|p| p.file_name().unwrap().to_owned()), Some(tool.into()));
+        assert!(resolve_program(local, &work, &env).unwrap().starts_with(&work));
+        assert_eq!(resolve_program(bin.join(tool).to_str().unwrap(), &work, &env), Some(bin.join(tool)));
+        assert_eq!(resolve_program("missing", &work, &env), None);
+        assert_eq!(resolve_program("tool", &work, &BTreeMap::new()), None);
+        assert_eq!(resolve_program("", &work, &env), None);
     }
 }

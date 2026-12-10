@@ -54,8 +54,14 @@ pub struct Inner {
 }
 
 pub struct Approval {
+    /// The command line, for display.
     pub command: String,
+    /// The file that will be started.
+    pub program: String,
+    pub cwd: String,
     pub names: Vec<String>,
+    /// What "always" would allow from now on.
+    pub key: String,
     pub reply: Option<tokio::sync::oneshot::Sender<String>>,
 }
 
@@ -452,6 +458,8 @@ fn use_synced_vault(state: State<Shared>) -> Result<Boot, String> {
 struct ApprovalView {
     id: u64,
     command: String,
+    program: String,
+    cwd: String,
     names: Vec<String>,
 }
 
@@ -461,7 +469,7 @@ fn pending_approvals(state: State<Shared>) -> Vec<ApprovalView> {
     let mut list: Vec<ApprovalView> = inner
         .approvals
         .iter()
-        .map(|(id, a)| ApprovalView { id: *id, command: a.command.clone(), names: a.names.clone() })
+        .map(|(id, a)| ApprovalView { id: *id, command: a.command.clone(), program: a.program.clone(), cwd: a.cwd.clone(), names: a.names.clone() })
         .collect();
     list.sort_by_key(|a| a.id);
     list
@@ -473,7 +481,7 @@ fn answer_approval(state: State<Shared>, id: u64, decision: String) -> Result<()
     let mut inner = lock(&state);
     let Some(mut approval) = inner.approvals.remove(&id) else { return Ok(()) };
     if decision == "always" {
-        let key = allow_key(&inner, &approval.command, &approval.names);
+        let key = approval.key.clone();
         if !inner.config.agent_allowed.contains(&key) {
             inner.config.agent_allowed.push(key);
             inner.config.save().map_err(|e| e.to_string())?;
@@ -490,13 +498,6 @@ fn forget_allowed(state: State<Shared>) -> Result<(), String> {
     let mut inner = lock(&state);
     inner.config.agent_allowed.clear();
     inner.config.save().map_err(|e| e.to_string())
-}
-
-/// One always-allowed request: this vault, this command line, these entries.
-pub fn allow_key(inner: &Inner, command: &str, names: &[String]) -> String {
-    let mut names = names.to_vec();
-    names.sort();
-    format!("{}\n{}\n{}", inner.file_name().unwrap_or_default(), command, names.join(","))
 }
 
 /// The entries a request is about, checked to exist. `None` = all but notes.
@@ -878,7 +879,7 @@ fn load_activity() -> Vec<Activity> {
     all
 }
 
-/// Used by the pipe: clear values for a child process of `fox run`.
+/// Used by the pipe: clear values for a program the app starts for `fox run`.
 pub fn resolve(inner: &Inner, names: &Option<Vec<String>>) -> Result<BTreeMap<String, String>, String> {
     let (vault, key) = inner.unlocked()?;
     let wanted: Vec<String> = match names {
@@ -911,6 +912,17 @@ fn main() {
                 }
             }
             inner.config.agent_access = false;
+            let _ = inner.config.save();
+        }
+    }
+
+    // Requests allowed before the app ran the programs itself were granted to
+    // whoever asked on the pipe. They are asked again.
+    {
+        let mut inner = lock(&shared);
+        let before = inner.config.agent_allowed.len();
+        inner.config.agent_allowed.retain(|key| key.starts_with(foxlocker_core::ipc::ALLOW_PREFIX));
+        if inner.config.agent_allowed.len() != before {
             let _ = inner.config.save();
         }
     }

@@ -1,13 +1,22 @@
-//! Local endpoint for the `fox` command. One JSON line in, one out.
+//! Local endpoint for the `fox` command. One JSON request per connection.
 //!
-//! Handing values to a program is never silent: unless the person already
-//! allowed that exact command for those exact entries, the window asks.
+//! No sealed value leaves the app through here. `fox run` is carried out by
+//! the app: it starts the program with the values in its environment and
+//! sends back what the program wrote, masked. Whoever connects (the `fox`
+//! command or anything pretending to be it) gets output, never values.
+//!
+//! Starting a program is never silent: unless the person already allowed
+//! that exact program, arguments, folder and entries, the window asks.
 
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::process::Stdio;
 use std::time::Duration;
 
-use foxlocker_core::ipc::{self, Request, Response};
+use foxlocker_core::ipc::{self, Input, Request, Response};
 use tauri::{AppHandle, Emitter};
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::sync::mpsc;
 
 use crate::{bring_to_front, lock, resolve, Activity, Approval, AskForm, Shared};
 
@@ -51,22 +60,33 @@ async fn listen(app: AppHandle, shared: Shared) -> std::io::Result<()> {
     }
 }
 
-async fn serve_one<S: AsyncRead + AsyncWrite + Unpin>(stream: S, app: AppHandle, shared: Shared) {
-    let mut stream = BufReader::new(stream);
+async fn serve_one<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S, app: AppHandle, shared: Shared) {
+    let (read, mut write) = tokio::io::split(stream);
+    let mut read = BufReader::new(read);
     let mut line = String::new();
-    let read = tokio::time::timeout(Duration::from_secs(5), stream.read_line(&mut line)).await;
-    if !matches!(read, Ok(Ok(n)) if n > 0) {
+    let got = tokio::time::timeout(Duration::from_secs(5), read.read_line(&mut line)).await;
+    if !matches!(got, Ok(Ok(n)) if n > 0) {
         return;
     }
-    let response = match serde_json::from_str::<Request>(line.trim()) {
-        Ok(Request::Resolve { names, command }) => hand_over(names, command, &app, &shared).await,
-        Ok(request) => answer(request, &app, &shared),
-        Err(e) => refused("error", &e.to_string()),
-    };
-    let mut out = serde_json::to_string(&response).unwrap();
+    match serde_json::from_str::<Request>(line.trim()) {
+        Ok(Request::Run { args, names, cwd, env }) => {
+            run(RunRequest { args, names, cwd, env }, read, write, &app, &shared).await;
+        }
+        Ok(request) => {
+            send(&mut write, &answer(request, &app, &shared)).await;
+        }
+        Err(_) => {
+            let no = refused("error", "request not understood: the fox command and the FoxLocker app must be the same version");
+            send(&mut write, &no).await;
+        }
+    }
+}
+
+/// Writes one message. False when the caller is gone.
+async fn send<W: AsyncWrite + Unpin>(write: &mut W, response: &Response) -> bool {
+    let mut out = serde_json::to_string(response).unwrap();
     out.push('\n');
-    let _ = stream.get_mut().write_all(out.as_bytes()).await;
-    let _ = stream.get_mut().flush().await;
+    write.write_all(out.as_bytes()).await.is_ok() && write.flush().await.is_ok()
 }
 
 fn refused(code: &str, message: &str) -> Response {
@@ -94,73 +114,245 @@ fn record(shared: &Shared, app: &AppHandle, command: &str, names: Vec<String>, a
     let _ = app.emit("activity", ());
 }
 
-/// Values for a child process of `fox run`, after the person agrees.
-async fn hand_over(names: Option<Vec<String>>, command: String, app: &AppHandle, shared: &Shared) -> Response {
+struct RunRequest {
+    args: Vec<String>,
+    names: Option<Vec<String>>,
+    cwd: String,
+    env: BTreeMap<String, String>,
+}
+
+/// A request the person agreed to, ready to start.
+struct Granted {
+    program: PathBuf,
+    /// The entries, as environment variables of the program.
+    secrets: BTreeMap<String, String>,
+    masks: Vec<(Vec<u8>, Vec<u8>)>,
+}
+
+/// `fox run`: the program is started here, and the connection carries its
+/// output back. The values never travel on the pipe.
+async fn run<R, W>(request: RunRequest, mut read: R, mut write: W, app: &AppHandle, shared: &Shared)
+where
+    R: AsyncBufRead + Unpin + Send,
+    W: AsyncWrite + Unpin + Send,
+{
+    let granted = match grant(&request, &mut read, app, shared).await {
+        Ok(granted) => granted,
+        Err(no) => {
+            send(&mut write, &no).await;
+            return;
+        }
+    };
+
+    let mut command = tokio::process::Command::new(&granted.program);
+    command
+        .args(&request.args[1..])
+        .current_dir(&request.cwd)
+        // The caller's environment, not the app's, then the entries on top.
+        .env_clear()
+        .envs(&request.env)
+        .envs(&granted.secrets)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(e) => {
+            send(&mut write, &refused("error", &format!("{}: {e}", request.args[0]))).await;
+            return;
+        }
+    };
+    // Whatever the program starts dies with it if the caller goes away.
+    #[cfg(windows)]
+    let job = child.raw_handle().and_then(job::Job::around);
+
+    let (frames, mut outbox) = mpsc::channel::<Response>(64);
+    if let Some(out) = child.stdout.take() {
+        tauri::async_runtime::spawn(pump(out, "out", granted.masks.clone(), frames.clone()));
+    }
+    if let Some(err) = child.stderr.take() {
+        tauri::async_runtime::spawn(pump(err, "err", granted.masks.clone(), frames.clone()));
+    }
+    drop(frames);
+    let mut stdin = child.stdin.take();
+
+    // Ends when the caller is gone: closed terminal, Ctrl+C, a killed agent.
+    let caller = async {
+        let mut line = String::new();
+        loop {
+            line.clear();
+            match read.read_line(&mut line).await {
+                Ok(0) | Err(_) => return,
+                Ok(_) => match serde_json::from_str::<Input>(line.trim()) {
+                    Ok(Input::Stdin { data }) => {
+                        if let (Some(pipe), Some(bytes)) = (stdin.as_mut(), ipc::decode(&data)) {
+                            if pipe.write_all(&bytes).await.is_err() || pipe.flush().await.is_err() {
+                                stdin = None;
+                            }
+                        }
+                    }
+                    Ok(Input::StdinEnd) => stdin = None,
+                    Err(_) => {}
+                },
+            }
+        }
+    };
+    // Ends with the exit code, once the program closed its output and exited.
+    let program = async {
+        while let Some(frame) = outbox.recv().await {
+            if !send(&mut write, &frame).await {
+                return None;
+            }
+        }
+        child.wait().await.ok().map(|status| status.code().unwrap_or(1))
+    };
+    let code = tokio::select! {
+        code = program => code,
+        _ = caller => None,
+    };
+    match code {
+        Some(code) => {
+            // A program that ended on its own may leave others running, as in a shell.
+            #[cfg(windows)]
+            if let Some(job) = job {
+                job.release();
+            }
+            send(&mut write, &Response::Exit { code }).await;
+        }
+        None => {
+            let _ = child.kill().await;
+            // Dropping the job ends everything the program started.
+            #[cfg(windows)]
+            drop(job);
+        }
+    }
+}
+
+/// Sends what the program writes, line by line, with the values masked.
+async fn pump<S: AsyncRead + Unpin>(source: S, stream: &'static str, masks: Vec<(Vec<u8>, Vec<u8>)>, frames: mpsc::Sender<Response>) {
+    let mut reader = BufReader::new(source);
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf).await {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {
+                let frame = Response::Output { stream: stream.into(), data: ipc::encode(&ipc::mask(&buf, &masks)) };
+                if frames.send(frame).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// Checks the request and, unless it was allowed before, asks the person.
+async fn grant<R: AsyncBufRead + Unpin + Send>(request: &RunRequest, read: &mut R, app: &AppHandle, shared: &Shared) -> Result<Granted, Response> {
+    let command = ipc::display_command(&request.args);
+    let asked = request.names.clone().unwrap_or_default();
+
     // 1. Is it possible at all, and was this exact request allowed before?
-    let (wanted, waiting) = {
+    let (program, wanted, waiting) = {
         let mut inner = lock(shared);
-        if let Err(e) = inner.reload() {
-            return refused("error", &e);
-        }
-        if let Some(no) = gate(&inner) {
-            drop(inner);
-            record(shared, app, &command, names.unwrap_or_default(), false);
-            return no;
-        }
-        let wanted = match crate::wanted_names(&inner, &names) {
-            Ok(list) => list,
-            Err(e) => {
+        inner.reload().map_err(|e| refused("error", &e))?;
+        let checked = match gate(&inner) {
+            Some(no) => Err(no),
+            None => crate::wanted_names(&inner, &request.names).map_err(|e| refused("not_found", &e)).and_then(|wanted| {
+                let cwd = std::path::Path::new(&request.cwd);
+                if request.args.is_empty() || !cwd.is_absolute() || !cwd.is_dir() {
+                    return Err(refused("error", "the request names no command or no folder"));
+                }
+                let program = ipc::resolve_program(&request.args[0], cwd, &request.env)
+                    .ok_or_else(|| refused("not_found", &format!("program not found: {}", request.args[0])))?;
+                Ok((program, wanted))
+            }),
+        };
+        let (program, wanted) = match checked {
+            Ok(found) => found,
+            Err(no) => {
                 drop(inner);
-                record(shared, app, &command, names.unwrap_or_default(), false);
-                return refused("not_found", &e);
+                record(shared, app, &command, asked, false);
+                return Err(no);
             }
         };
-        let allowed_before = inner.config.agent_allowed.contains(&crate::allow_key(&inner, &command, &wanted));
+        let key = ipc::allow_key(&inner.file_name().unwrap_or_default(), &program, &request.args, &request.cwd, &wanted);
+        let allowed_before = inner.config.agent_allowed.contains(&key);
         let automatic = cfg!(debug_assertions) && std::env::var("FOX_DEV_APPROVE").is_ok();
-        if allowed_before || automatic {
-            (wanted, None)
+        let waiting = if allowed_before || automatic {
+            None
         } else {
             let (reply, decision) = tokio::sync::oneshot::channel::<String>();
             inner.approval_seq += 1;
             let id = inner.approval_seq;
-            inner.approvals.insert(id, Approval { command: command.clone(), names: wanted.clone(), reply: Some(reply) });
-            (wanted, Some((id, decision)))
-        }
+            inner.approvals.insert(
+                id,
+                Approval {
+                    command: command.clone(),
+                    program: program.display().to_string(),
+                    cwd: request.cwd.clone(),
+                    names: wanted.clone(),
+                    key,
+                    reply: Some(reply),
+                },
+            );
+            Some((id, decision))
+        };
+        (program, wanted, waiting)
     };
 
-    // 2. Ask the person at the screen.
+    // 2. Ask the person at the screen. A caller that goes away withdraws the request.
     if let Some((id, decision)) = waiting {
         bring_to_front(app);
         let _ = app.emit("approve", ());
-        let decision = tokio::time::timeout(APPROVAL_WAIT, decision).await;
+        let gone = async {
+            // Input for the program may arrive early; only the end of the connection counts.
+            match read.fill_buf().await {
+                Ok(bytes) if !bytes.is_empty() => std::future::pending::<()>().await,
+                _ => {}
+            }
+        };
+        let decision = tokio::select! {
+            decision = tokio::time::timeout(APPROVAL_WAIT, decision) => Some(decision),
+            _ = gone => None,
+        };
         lock(shared).approvals.remove(&id);
         let _ = app.emit("approve", ());
-        match decision {
-            Ok(Ok(d)) if d == "once" || d == "always" => {}
-            Ok(_) => {
-                record(shared, app, &command, wanted, false);
-                return refused("denied", "the request was denied in the FoxLocker window");
-            }
-            Err(_) => {
-                record(shared, app, &command, wanted, false);
-                return refused("denied", "nobody answered the request in the FoxLocker window");
-            }
+        let denied = match decision {
+            Some(Ok(Ok(d))) if d == "once" || d == "always" => None,
+            Some(Ok(_)) => Some("the request was denied in the FoxLocker window"),
+            Some(Err(_)) => Some("nobody answered the request in the FoxLocker window"),
+            None => Some("the request was withdrawn"),
+        };
+        if let Some(message) = denied {
+            record(shared, app, &command, wanted, false);
+            return Err(refused("denied", message));
         }
     }
 
-    // 3. Hand the values over. The vault may have been locked while waiting.
+    // 3. Open the values, here. The vault may have been locked while waiting.
     let outcome = {
         let inner = lock(shared);
         match gate(&inner) {
             Some(no) => Err(no),
-            None => resolve(&inner, &Some(wanted.clone())).map_err(|e| refused("not_found", &e)),
+            None => resolve(&inner, &Some(wanted.clone())).map_err(|e| refused("not_found", &e)).map(|secrets| {
+                // Values that reach the output are replaced by their names. This
+                // catches accidents, not a program that encodes what it prints.
+                let sealed = |name: &String| inner.vault.as_ref().and_then(|v| v.get(name).ok()).is_some_and(|i| i.is_sealed());
+                let masks = secrets
+                    .iter()
+                    .filter(|(name, value)| value.len() >= 6 && sealed(name))
+                    .map(|(name, value)| (value.as_bytes().to_vec(), format!("[{name}]").into_bytes()))
+                    .collect();
+                (secrets, masks)
+            }),
         }
     };
-    record(shared, app, &command, wanted, outcome.is_ok());
-    match outcome {
-        Ok(env) => Response::Values { env },
-        Err(no) => no,
-    }
+    record(shared, app, &command, wanted.clone(), outcome.is_ok());
+    let (secrets, masks) = outcome?;
+    Ok(Granted { program, secrets, masks })
 }
 
 fn answer(request: Request, app: &AppHandle, shared: &Shared) -> Response {
@@ -175,7 +367,7 @@ fn answer(request: Request, app: &AppHandle, shared: &Shared) -> Response {
             vault: inner.path().map(|p| p.display().to_string()).unwrap_or_default(),
         },
 
-        Request::Resolve { .. } => refused("error", "handled elsewhere"),
+        Request::Run { .. } => refused("error", "handled elsewhere"),
 
         Request::Check { name } => {
             if let Some(no) = gate(&inner) {
@@ -204,6 +396,71 @@ fn answer(request: Request, app: &AppHandle, shared: &Shared) -> Response {
             bring_to_front(app);
             let _ = app.emit("ask", ());
             Response::Asked
+        }
+    }
+}
+
+/// A Windows job object: the program and everything it starts, as one group
+/// that ends when the job is closed.
+#[cfg(windows)]
+mod job {
+    use std::os::windows::io::RawHandle;
+
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+
+    pub struct Job(HANDLE);
+
+    // A job handle may be used and closed from any thread.
+    unsafe impl Send for Job {}
+    unsafe impl Sync for Job {}
+
+    impl Job {
+        pub fn around(process: RawHandle) -> Option<Job> {
+            // SAFETY: plain Win32 calls on a handle this function owns and on
+            // the live process handle of a child that has not been waited for.
+            unsafe {
+                let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if handle.is_null() {
+                    return None;
+                }
+                let job = Job(handle);
+                if !job.limit(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) || AssignProcessToJobObject(job.0, process as HANDLE) == 0 {
+                    return None;
+                }
+                Some(job)
+            }
+        }
+
+        fn limit(&self, flags: u32) -> bool {
+            // SAFETY: `limits` is a zeroed, correctly sized structure that lives through the call.
+            unsafe {
+                let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                limits.BasicLimitInformation.LimitFlags = flags;
+                SetInformationJobObject(
+                    self.0,
+                    JobObjectExtendedLimitInformation,
+                    &limits as *const _ as *const core::ffi::c_void,
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                ) != 0
+            }
+        }
+
+        /// Closes the job without ending what is still running in it.
+        pub fn release(self) {
+            self.limit(0);
+        }
+    }
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            // SAFETY: the handle came from CreateJobObjectW and is closed once.
+            unsafe {
+                CloseHandle(self.0);
+            }
         }
     }
 }

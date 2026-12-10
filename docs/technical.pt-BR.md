@@ -43,7 +43,7 @@ fox check API_KEY               preenchido? tamanho e data
 fox status                      aplicativo aberto, destrancado, acesso do agente
 ```
 
-O `run` funciona com o aplicativo destrancado e o **Acesso do agente** ligado. Antes de um comando receber qualquer coisa, a janela mostra a linha de comando e os itens pedidos: **Permitir uma vez**, **Sempre permitir este comando** ou **Negar**. Cada uso aparece em **Atividade**. Valores que surgirem na saída do programa são trocados por `[NOME]`.
+O `run` funciona com o aplicativo destrancado e o **Acesso do agente** ligado. É o aplicativo que inicia o comando, na pasta e com o ambiente de quem chamou, e devolve a saída ao `fox`; os valores nunca passam pelo processo do terminal. Antes de um comando ser iniciado, a janela mostra a linha de comando, o arquivo do programa, a pasta e os itens pedidos: **Permitir uma vez**, **Sempre permitir este comando** ou **Negar**. Cada uso aparece em **Atividade**. Valores que surgirem na saída do programa são trocados por `[NOME]`.
 
 | Confirmação | Atividade |
 |---|---|
