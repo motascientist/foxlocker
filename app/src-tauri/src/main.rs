@@ -15,7 +15,7 @@ use std::time::SystemTime;
 
 use foxlocker_core::config::{self, Config};
 use foxlocker_core::seal::{Check, SealKey};
-use foxlocker_core::{blank_item, ItemInfo, Key, Recipe, Value, Vault};
+use foxlocker_core::{blank_item, ItemInfo, Key, Recipe, Value, Vault, Zeroizing};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
@@ -366,6 +366,7 @@ async fn pick_existing_vault(app: AppHandle) -> Option<String> {
 /// Creates the vault and returns the recovery key, shown once.
 #[tauri::command]
 async fn create_vault(app: AppHandle, state: State<'_, Shared>, path: String, passphrase: String, lang: String) -> Result<String, String> {
+    let passphrase = Zeroizing::new(passphrase);
     let path = PathBuf::from(path);
     if path.exists() {
         return Err("exists".into());
@@ -409,6 +410,8 @@ fn open_vault(state: State<Shared>, path: String) -> Result<Boot, String> {
 
 #[tauri::command]
 async fn unlock(app: AppHandle, state: State<'_, Shared>, passphrase: String) -> Result<(), String> {
+    // Wiped when this is done with it, here or in the thread that rewraps the key.
+    let passphrase = Zeroizing::new(passphrase);
     // scrypt takes about a second: work on a copy, outside the lock.
     let mut vault = {
         let mut inner = lock(&state);
@@ -462,7 +465,7 @@ async fn unlock(app: AppHandle, state: State<'_, Shared>, passphrase: String) ->
 /// Wraps this computer's copy of the key again at the standard cost, beside
 /// the open vault. The file on disk is replaced only after the new wrap has
 /// opened with the same passphrase, and only if nothing changed meanwhile.
-fn lighten(shared: Shared, vault: Vault, key: Key, passphrase: String) {
+fn lighten(shared: Shared, vault: Vault, key: Key, passphrase: Zeroizing<String>) {
     std::thread::spawn(move || {
         let Ok(wrapped) = vault.rewrapped(&key, &passphrase) else { return };
         let mut inner = lock(&shared);
@@ -493,7 +496,8 @@ fn list(state: State<Shared>) -> Result<Vec<ItemInfo>, String> {
 fn reveal(state: State<Shared>, name: String) -> Result<String, String> {
     let inner = lock(&state);
     let (vault, key) = inner.unlocked()?;
-    vault.open(key, &name).map_err(|e| e.to_string())
+    // The window has to be given a copy; the one opened here is wiped.
+    vault.open(key, &name).map(|value| value.to_string()).map_err(|e| e.to_string())
 }
 
 /// Copies a field to the clipboard without sending it through the window,
@@ -507,9 +511,9 @@ fn copy(state: State<Shared>, name: String, field: String) -> Result<u32, String
         let secret = field == "value" && item.is_sealed();
         let text = match field.as_str() {
             "value" => vault.open(key, &name).map_err(|e| e.to_string())?,
-            "user" => item.user.clone(),
-            "url" => item.url.clone(),
-            "name" => item.name.clone(),
+            "user" => Zeroizing::new(item.user.clone()),
+            "url" => Zeroizing::new(item.url.clone()),
+            "name" => Zeroizing::new(item.name.clone()),
             _ => return Err("unknown field".into()),
         };
         (text, inner.config.clipboard_seconds, secret)
@@ -519,7 +523,7 @@ fn copy(state: State<Shared>, name: String, field: String) -> Result<u32, String
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(seconds as u64));
             if let Ok(mut clipboard) = arboard::Clipboard::new() {
-                if clipboard.get_text().map(|t| t == text).unwrap_or(false) {
+                if clipboard.get_text().map(|t| t == *text).unwrap_or(false) {
                     let _ = clipboard.clear();
                 }
             }
@@ -530,6 +534,7 @@ fn copy(state: State<Shared>, name: String, field: String) -> Result<u32, String
 
 #[tauri::command]
 fn copy_text(state: State<Shared>, text: String, secret: bool) -> Result<(), String> {
+    let text = Zeroizing::new(text);
     put_on_clipboard(&text, secret)?;
     let seconds = lock(&state).config.clipboard_seconds;
     if secret && seconds > 0 {
@@ -537,7 +542,7 @@ fn copy_text(state: State<Shared>, text: String, secret: bool) -> Result<(), Str
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(seconds as u64));
             if let Ok(mut clipboard) = arboard::Clipboard::new() {
-                if clipboard.get_text().map(|t| t == text).unwrap_or(false) {
+                if clipboard.get_text().map(|t| t == *text).unwrap_or(false) {
                     let _ = clipboard.clear();
                 }
             }
@@ -551,7 +556,7 @@ fn copy_text(state: State<Shared>, text: String, secret: bool) -> Result<(), Str
 fn note_of(state: State<Shared>, name: String) -> Result<String, String> {
     let inner = lock(&state);
     let (vault, key) = inner.unlocked()?;
-    vault.open_note(key, &name).map_err(|e| e.to_string())
+    vault.open_note(key, &name).map(|note| note.to_string()).map_err(|e| e.to_string())
 }
 
 /// Back to the vault that syncs, after a detour through another file.
@@ -776,9 +781,9 @@ fn save_item(app: AppHandle, state: State<Shared>, form: ItemForm) -> Result<(),
     }
 
     let touched = form.value.is_some();
-    let note = form.note.trim().to_string();
+    let note = Zeroizing::new(form.note.trim().to_string());
     let new_value = match (&form.original, form.value) {
-        (_, Some(v)) => Some(v),
+        (_, Some(v)) => Some(Zeroizing::new(v)),
         (Some(original), None) => {
             let was_secret = vault.get(original).map_err(|e| e.to_string())?.is_sealed();
             // Name and note live inside the sealed value: a sealed entry is
@@ -789,11 +794,11 @@ fn save_item(app: AppHandle, state: State<Shared>, form: ItemForm) -> Result<(),
                 None
             }
         }
-        (None, None) => Some(String::new()),
+        (None, None) => Some(Zeroizing::default()),
     };
     let sealed = match new_value {
         Some(v) if form.secret => Some(vault.seal_with_note(&form.name, &v, &note).map_err(|e| e.to_string())?),
-        Some(v) => Some(Value::Plain(v)),
+        Some(v) => Some(Value::Plain(v.to_string())),
         None => None,
     };
 
@@ -810,7 +815,7 @@ fn save_item(app: AppHandle, state: State<Shared>, form: ItemForm) -> Result<(),
     item.group = form.group.trim().to_string();
     item.user = form.user.trim().to_string();
     item.url = form.url.trim().to_string();
-    item.note = if form.secret { String::new() } else { note };
+    item.note = if form.secret { String::new() } else { note.to_string() };
     item.kind = match form.kind.as_str() {
         "token" | "note" => form.kind.clone(),
         _ => String::new(),
@@ -842,7 +847,7 @@ fn delete_item(app: AppHandle, state: State<Shared>, name: String) -> Result<(),
 
 #[tauri::command]
 fn generate(recipe: Recipe) -> String {
-    foxlocker_core::generate(recipe)
+    foxlocker_core::generate(recipe).to_string()
 }
 
 #[tauri::command]
@@ -894,6 +899,7 @@ fn set_prefs(state: State<Shared>, prefs: Prefs) -> Result<(), String> {
 
 #[tauri::command]
 async fn change_passphrase(app: AppHandle, state: State<'_, Shared>, current: String, new: String) -> Result<(), String> {
+    let (current, new) = (Zeroizing::new(current), Zeroizing::new(new));
     let mut vault = lock(&state).vault.clone().ok_or("no vault")?;
     let key = vault.unlock(&current).map_err(|_| "wrong".to_string())?;
     vault.change_passphrase(&key, &new).map_err(|e| e.to_string())?;
@@ -912,6 +918,7 @@ async fn change_passphrase(app: AppHandle, state: State<'_, Shared>, current: St
 /// The recovery key again, only after retyping the passphrase.
 #[tauri::command]
 async fn recovery_key(state: State<'_, Shared>, passphrase: String, lang: String) -> Result<String, String> {
+    let passphrase = Zeroizing::new(passphrase);
     let vault = lock(&state).vault.clone().ok_or("no vault")?;
     let key = vault.unlock(&passphrase).map_err(|_| "wrong".to_string())?;
     key.recovery_words(&lang).map_err(|e| e.to_string())
@@ -919,6 +926,7 @@ async fn recovery_key(state: State<'_, Shared>, passphrase: String, lang: String
 
 #[tauri::command]
 async fn recover(app: AppHandle, state: State<'_, Shared>, recovery: String, new: String) -> Result<(), String> {
+    let (recovery, new) = (Zeroizing::new(recovery), Zeroizing::new(new));
     let mut inner = lock(&state);
     inner.reload()?;
     if stage(&inner) == "replaced" {
@@ -1095,7 +1103,7 @@ pub fn resolve(inner: &Inner, names: &Option<Vec<String>>) -> Result<BTreeMap<St
     };
     let mut env = BTreeMap::new();
     for name in wanted {
-        env.insert(name.clone(), vault.open(key, &name).map_err(|e| e.to_string())?);
+        env.insert(name.clone(), vault.open(key, &name).map_err(|e| e.to_string())?.to_string());
     }
     Ok(env)
 }

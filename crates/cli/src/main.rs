@@ -182,7 +182,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
 
         Cmd::Import { file, group, kind, replace, no_notes } => {
             let path = vault_path(&cli)?;
-            let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+            let bytes = foxlocker_core::Zeroizing::new(std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?);
             let (pairs, mut unreadable) = parse_dotenv(&String::from_utf8_lossy(&bytes));
             let folder = group.clone().unwrap_or_default();
             let kind = if kind == "login" { String::new() } else { kind.clone() };

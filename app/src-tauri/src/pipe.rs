@@ -14,7 +14,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use foxlocker_core::ipc::{self, Imported, Input, NewValue, Request, Response};
-use foxlocker_core::{blank_item, Recipe, Value};
+use foxlocker_core::{blank_item, Recipe, Value, Zeroize, Zeroizing};
 use tauri::{AppHandle, Emitter};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
@@ -64,7 +64,8 @@ async fn listen(app: AppHandle, shared: Shared) -> std::io::Result<()> {
 async fn serve_one<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S, app: AppHandle, shared: Shared) {
     let (read, mut write) = tokio::io::split(stream);
     let mut read = BufReader::new(read);
-    let mut line = String::new();
+    // An import carries values in its request: the line is wiped once read.
+    let mut line = Zeroizing::new(String::new());
     let got = tokio::time::timeout(Duration::from_secs(5), read.read_line(&mut line)).await;
     if !matches!(got, Ok(Ok(n)) if n > 0) {
         return;
@@ -133,7 +134,28 @@ struct Granted {
     program: PathBuf,
     /// The entries, as environment variables of the program.
     secrets: BTreeMap<String, String>,
-    masks: Vec<(Vec<u8>, Vec<u8>)>,
+    masks: std::sync::Arc<Masks>,
+}
+
+/// The app's copy of the values is wiped as soon as the program has them.
+impl Drop for Granted {
+    fn drop(&mut self) {
+        for value in self.secrets.values_mut() {
+            value.zeroize();
+        }
+    }
+}
+
+/// Each value and the label that replaces it in the output. Shared by the two
+/// output streams, wiped when the last of them ends.
+struct Masks(Vec<(Vec<u8>, Vec<u8>)>);
+
+impl Drop for Masks {
+    fn drop(&mut self) {
+        for (value, _) in &mut self.0 {
+            value.zeroize();
+        }
+    }
 }
 
 /// `fox run`: the program is started here, and the connection carries its
@@ -184,6 +206,10 @@ where
         tauri::async_runtime::spawn(pump(err, "err", granted.masks.clone(), frames.clone()));
     }
     drop(frames);
+    // The program has the values now: the copies made to start it are wiped
+    // (`granted`) or at least released (`command`, which this code cannot wipe).
+    drop(granted);
+    drop(command);
     let mut stdin = child.stdin.take();
 
     // Ends when the caller is gone: closed terminal, Ctrl+C, a killed agent.
@@ -239,15 +265,16 @@ where
 }
 
 /// Sends what the program writes, line by line, with the values masked.
-async fn pump<S: AsyncRead + Unpin>(source: S, stream: &'static str, masks: Vec<(Vec<u8>, Vec<u8>)>, frames: mpsc::Sender<Response>) {
+async fn pump<S: AsyncRead + Unpin>(source: S, stream: &'static str, masks: std::sync::Arc<Masks>, frames: mpsc::Sender<Response>) {
     let mut reader = BufReader::new(source);
     let mut buf = Vec::new();
     loop {
-        buf.clear();
+        // A line may hold a value before it is masked.
+        buf.zeroize();
         match reader.read_until(b'\n', &mut buf).await {
             Ok(0) | Err(_) => break,
             Ok(_) => {
-                let frame = Response::Output { stream: stream.into(), data: ipc::encode(&ipc::mask(&buf, &masks)) };
+                let frame = Response::Output { stream: stream.into(), data: ipc::encode(&ipc::mask(&buf, &masks.0)) };
                 if frames.send(frame).await.is_err() {
                     break;
                 }
@@ -432,7 +459,7 @@ fn apply(inner: &mut crate::Inner, request: Request) -> Result<(), String> {
             let value = match value {
                 NewValue::Generate { length, symbols } => {
                     // A new value keeps the note the entry had.
-                    let note = if existed { vault.open_note(key, &name).unwrap_or_default() } else { String::new() };
+                    let note = if existed { vault.open_note(key, &name).unwrap_or_default() } else { Zeroizing::default() };
                     let generated = foxlocker_core::generate(Recipe { length, digits: true, symbols });
                     vault.seal_with_note(&name, &generated, &note).map_err(text)?
                 }
@@ -458,6 +485,7 @@ fn apply(inner: &mut crate::Inner, request: Request) -> Result<(), String> {
         }
         Request::Import { entries, group, kind, replace } => {
             for Imported { name, value, note } in entries {
+                let (value, note) = (Zeroizing::new(value), Zeroizing::new(note));
                 let existed = vault.get(&name).is_ok();
                 if existed && !replace {
                     continue;
@@ -549,8 +577,8 @@ async fn grant<R: AsyncBufRead + Unpin + Send>(request: &RunRequest, read: &mut 
                     .iter()
                     .filter(|(name, value)| value.len() >= 6 && sealed(name))
                     .map(|(name, value)| (value.as_bytes().to_vec(), format!("[{name}]").into_bytes()))
-                    .collect();
-                (secrets, masks)
+                    .collect::<Vec<_>>();
+                (secrets, std::sync::Arc::new(Masks(masks)))
             }),
         }
     };

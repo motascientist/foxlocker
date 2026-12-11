@@ -25,6 +25,9 @@ use base64::Engine;
 use rand::seq::SliceRandom;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
+/// Wraps a secret so its memory is overwritten when it is dropped. Used for
+/// everything this program can wipe: passphrases, opened values, notes.
+pub use zeroize::{Zeroize, Zeroizing};
 
 pub const FORMAT_VERSION: &str = "1";
 /// log2 of the scrypt cost that wraps the key. Left alone, age measures the
@@ -94,18 +97,18 @@ fn word_language(lang: &str) -> bip39::Language {
     }
 }
 
-fn identity_bytes(identity: &age::pq::Identity) -> Result<Vec<u8>> {
+fn identity_bytes(identity: &age::pq::Identity) -> Result<Zeroizing<Vec<u8>>> {
     age_core::primitives::bech32_decode(
         identity.to_string().expose_secret(),
         |_| Error::Crypto("identity encoding".into()),
         |_| Ok(()),
-        |_, bytes| Ok(bytes.collect::<Vec<u8>>()),
+        |_, bytes| Ok(Zeroizing::new(bytes.collect::<Vec<u8>>())),
     )
 }
 
 fn identity_from_bytes(bytes: &[u8]) -> Result<age::pq::Identity> {
     let hrp = bech32::Hrp::parse_unchecked(IDENTITY_HRP);
-    let text = age_core::primitives::bech32_encode(hrp, bytes).to_uppercase();
+    let text = Zeroizing::new(age_core::primitives::bech32_encode(hrp, bytes).to_uppercase());
     age::pq::Identity::from_str(&text).map_err(|e| Error::Crypto(e.to_string()))
 }
 
@@ -115,9 +118,9 @@ fn identity_from_recovery(recovery: &str) -> Result<age::pq::Identity> {
     if text.to_ascii_uppercase().starts_with("AGE-SECRET-KEY") {
         return age::pq::Identity::from_str(text).map_err(|_| Error::WrongPassphrase);
     }
-    let words = text.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    let words = Zeroizing::new(text.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" "));
     let mnemonic = bip39::Mnemonic::parse_normalized(&words).map_err(|_| Error::WrongPassphrase)?;
-    identity_from_bytes(&mnemonic.to_entropy())
+    identity_from_bytes(&Zeroizing::new(mnemonic.to_entropy()))
 }
 
 /// Six random words: about 66 bits, on top of a slow key derivation.
@@ -224,6 +227,14 @@ struct Payload {
     x: String,
 }
 
+/// The clear value and note do not outlive the payload.
+impl Drop for Payload {
+    fn drop(&mut self) {
+        self.v.zeroize();
+        self.x.zeroize();
+    }
+}
+
 pub fn valid_name(name: &str) -> bool {
     let mut chars = name.chars();
     match chars.next() {
@@ -318,8 +329,8 @@ impl Vault {
         let mut identity = age::scrypt::Identity::new(passphrase(pass));
         // Vaults may be opened on slower machines than the one that made them.
         identity.set_max_work_factor(22);
-        let plain = age::decrypt(&identity, &bytes).map_err(|_| Error::WrongPassphrase)?;
-        let text = String::from_utf8(plain).map_err(|_| Error::WrongPassphrase)?;
+        let plain = Zeroizing::new(age::decrypt(&identity, &bytes).map_err(|_| Error::WrongPassphrase)?);
+        let text = std::str::from_utf8(&plain).map_err(|_| Error::WrongPassphrase)?;
         let identity = age::pq::Identity::from_str(text.trim())
             .map_err(|e| Error::Crypto(e.to_string()))?;
         if identity.to_public().to_string() != self.recipient {
@@ -409,12 +420,10 @@ impl Vault {
     pub fn seal_with_note(&self, name: &str, value: &str, note: &str) -> Result<Value> {
         let recipient = age::pq::Recipient::from_str(&self.recipient)
             .map_err(|e| Error::Format(format!("recipient: {e}")))?;
-        let payload = serde_json::to_vec(&Payload {
-            n: name.to_string(),
-            v: value.to_string(),
-            x: note.to_string(),
-        })
-        .expect("payload serializes");
+        let payload = Zeroizing::new(
+            serde_json::to_vec(&Payload { n: name.to_string(), v: value.to_string(), x: note.to_string() })
+                .expect("payload serializes"),
+        );
         let bytes = age::encrypt(&recipient, &payload).map_err(|e| Error::Crypto(e.to_string()))?;
         Ok(Value::Sealed(B64.encode(bytes)))
     }
@@ -422,7 +431,7 @@ impl Vault {
     fn payload(&self, key: &Key, name: &str, b64: &str) -> Result<Payload> {
         let tampered = || Error::Tampered(name.to_string());
         let bytes = B64.decode(b64).map_err(|_| tampered())?;
-        let plain = age::decrypt(&key.0, &bytes).map_err(|_| tampered())?;
+        let plain = Zeroizing::new(age::decrypt(&key.0, &bytes).map_err(|_| tampered())?);
         let payload: Payload = serde_json::from_slice(&plain).map_err(|_| tampered())?;
         if payload.n != name {
             return Err(tampered());
@@ -430,23 +439,27 @@ impl Vault {
         Ok(payload)
     }
 
-    /// The clear value of an entry.
-    pub fn open(&self, key: &Key, name: &str) -> Result<String> {
+    /// The clear value of an entry. Its memory is wiped when it is dropped.
+    pub fn open(&self, key: &Key, name: &str) -> Result<Zeroizing<String>> {
         let item = self.get(name)?;
         match &item.value {
-            Value::Plain(v) => Ok(v.clone()),
-            Value::Sealed(b64) => Ok(self.payload(key, name, b64)?.v),
+            Value::Plain(v) => Ok(Zeroizing::new(v.clone())),
+            Value::Sealed(b64) => {
+                let mut payload = self.payload(key, name, b64)?;
+                Ok(Zeroizing::new(std::mem::take(&mut payload.v)))
+            }
         }
     }
 
     /// The note of an entry. Older vaults kept it in clear beside the entry.
-    pub fn open_note(&self, key: &Key, name: &str) -> Result<String> {
+    pub fn open_note(&self, key: &Key, name: &str) -> Result<Zeroizing<String>> {
         let item = self.get(name)?;
         match &item.value {
-            Value::Plain(_) => Ok(item.note.clone()),
+            Value::Plain(_) => Ok(Zeroizing::new(item.note.clone())),
             Value::Sealed(b64) => {
-                let sealed = self.payload(key, name, b64)?.x;
-                Ok(if sealed.is_empty() { item.note.clone() } else { sealed })
+                let mut payload = self.payload(key, name, b64)?;
+                let sealed = std::mem::take(&mut payload.x);
+                Ok(Zeroizing::new(if sealed.is_empty() { item.note.clone() } else { sealed }))
             }
         }
     }
@@ -798,7 +811,7 @@ const UPPER: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DIGITS: &[u8] = b"23456789";
 const SYMBOLS: &[u8] = b"!@#$%&*-_=+?";
 
-pub fn generate(recipe: Recipe) -> String {
+pub fn generate(recipe: Recipe) -> Zeroizing<String> {
     let mut rng = rand::rngs::OsRng;
     let mut classes: Vec<&[u8]> = vec![LOWER, UPPER];
     if recipe.digits {
@@ -815,7 +828,7 @@ pub fn generate(recipe: Recipe) -> String {
         out.push(all[rng.gen_range(0..all.len())]);
     }
     out.shuffle(&mut rng);
-    String::from_utf8(out).expect("ascii")
+    Zeroizing::new(String::from_utf8(out).expect("ascii"))
 }
 
 #[cfg(test)]
@@ -876,8 +889,8 @@ mod tests {
         assert_eq!(again.items, v.items);
         assert_eq!(again.serialize(), text);
         let key = again.unlock("correct horse battery staple").unwrap();
-        assert_eq!(again.open(&key, "MAIL_PASSWORD").unwrap(), "s3cr3t \"quoted\" ção");
-        assert_eq!(again.open(&key, "MAIL_HOST").unwrap(), "smtp.example.com");
+        assert_eq!(again.open(&key, "MAIL_PASSWORD").unwrap().as_str(), "s3cr3t \"quoted\" ção");
+        assert_eq!(again.open(&key, "MAIL_HOST").unwrap().as_str(), "smtp.example.com");
     }
 
     #[test]
@@ -904,7 +917,7 @@ mod tests {
         item.value = locked.seal("NEW_TOKEN", "abc").unwrap();
         locked.add(item).unwrap();
         let key = locked.unlock("correct horse battery staple").unwrap();
-        assert_eq!(locked.open(&key, "NEW_TOKEN").unwrap(), "abc");
+        assert_eq!(locked.open(&key, "NEW_TOKEN").unwrap().as_str(), "abc");
     }
 
     #[test]
@@ -926,7 +939,7 @@ mod tests {
         assert!(v.unlock("correct horse battery staple").is_err());
         assert!(v.unlock("a new long passphrase").is_ok());
         let k2 = v.recover(&recovery, "third passphrase here").unwrap();
-        assert_eq!(v.open(&k2, "MAIL_PASSWORD").unwrap(), "s3cr3t \"quoted\" ção");
+        assert_eq!(v.open(&k2, "MAIL_PASSWORD").unwrap().as_str(), "s3cr3t \"quoted\" ção");
         assert!(v.unlock("third passphrase here").is_ok());
     }
 
@@ -984,7 +997,7 @@ mod tests {
         assert_eq!(again.serialize(), file);
         assert_eq!(again.get("DIARY").unwrap().kind, "note");
         assert_eq!(again.get("API_TOKEN").unwrap().expires, "2027-01-31");
-        assert_eq!(again.open(&k, "DIARY").unwrap(), text);
+        assert_eq!(again.open(&k, "DIARY").unwrap().as_str(), text);
     }
 
     #[test]
@@ -1000,7 +1013,7 @@ mod tests {
         let again = Vault::parse(&diary.serialize()).unwrap();
         assert_eq!(again.name, "Secret diary");
         // One unlock, one key, both vaults.
-        assert_eq!(again.open(&k, "DAY_ONE").unwrap(), "dear diary");
+        assert_eq!(again.open(&k, "DAY_ONE").unwrap().as_str(), "dear diary");
         assert!(again.unlock("correct horse battery staple").is_ok());
         // The main vault does not contain the diary's entries.
         assert!(v.get("DAY_ONE").is_err());
@@ -1042,7 +1055,7 @@ mod tests {
 
         // The recovery words set the device up, with its own passphrase.
         let k2 = elsewhere.recover(&words, "passphrase of the new device").unwrap();
-        assert_eq!(elsewhere.open(&k2, "MAIL_PASSWORD").unwrap(), "s3cr3t \"quoted\" ção");
+        assert_eq!(elsewhere.open(&k2, "MAIL_PASSWORD").unwrap().as_str(), "s3cr3t \"quoted\" ção");
         assert!(elsewhere.unlock("passphrase of the new device").is_ok());
         assert!(!elsewhere.serialize().contains("#!identity"));
     }
@@ -1052,13 +1065,13 @@ mod tests {
         let (mut v, k) = sample();
         // The sample keeps a note in clear, as the first version did.
         assert!(v.serialize().contains("#: note = line one"));
-        assert_eq!(v.open_note(&k, "MAIL_PASSWORD").unwrap(), "line one\nline two = with equals");
+        assert_eq!(v.open_note(&k, "MAIL_PASSWORD").unwrap().as_str(), "line one\nline two = with equals");
         assert_eq!(v.seal_clear_notes(&k).unwrap(), 1);
         let file = v.serialize();
         assert!(!file.contains("line one") && !file.contains("#: note"));
         let mut again = Vault::parse(&file).unwrap();
-        assert_eq!(again.open_note(&k, "MAIL_PASSWORD").unwrap(), "line one\nline two = with equals");
-        assert_eq!(again.open(&k, "MAIL_PASSWORD").unwrap(), "s3cr3t \"quoted\" ção");
+        assert_eq!(again.open_note(&k, "MAIL_PASSWORD").unwrap().as_str(), "line one\nline two = with equals");
+        assert_eq!(again.open(&k, "MAIL_PASSWORD").unwrap().as_str(), "s3cr3t \"quoted\" ção");
         assert_eq!(again.seal_clear_notes(&k).unwrap(), 0);
     }
 

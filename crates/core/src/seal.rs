@@ -400,13 +400,13 @@ mod tests {
         let key = vault.unlock(PASS).unwrap();
         let mut undone = file.clone();
         undone.settle(&seal, Some(&trusted), &check, &["DATABASE_URL".to_string()]);
-        assert_eq!(undone.open(&key, "DATABASE_URL").unwrap(), "postgres://real");
+        assert_eq!(undone.open(&key, "DATABASE_URL").unwrap().as_str(), "postgres://real");
         assert!(undone.trusted(&seal) && undone.seal_version == 2);
         assert!(undone.check(&seal, Some(&trusted)).clean());
 
         let mut accepted = file.clone();
         accepted.settle(&seal, Some(&trusted), &check, &[]);
-        assert_eq!(accepted.open(&key, "DATABASE_URL").unwrap(), "postgres://attacker");
+        assert_eq!(accepted.open(&key, "DATABASE_URL").unwrap().as_str(), "postgres://attacker");
         assert!(accepted.trusted(&seal));
     }
 

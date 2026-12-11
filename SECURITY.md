@@ -88,6 +88,7 @@ Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_P
 - Clipboard: excluded from Windows clipboard history and cloud sync, cleared after the configured time if unchanged.
 - The app and the command hold the vault while they read, change and write it, so two of them never undo each other's change, and the app refuses to save over a file that was written since it read it. Files are flushed to the disk before they replace the old ones. A sync client or an editor does not take part in this: what they write is found by the seal.
 - The unlocked private key is held in process memory until lock, auto-lock or exit. Memory is not locked against swapping.
+- What the Rust side holds only for a moment is overwritten when it is done with it: the passphrase and the recovery words as typed, a value or a note opened to be copied, sealed again or handed to a program, a generated value, and the app's copy of what a program received. This shortens how long a secret can be found in a memory dump or a crash report. It does not reach the copies other code makes: the window (a passphrase typed, a value shown), the channel between the window and the Rust side, the clipboard, the encryption library's own working memory, and the environment of a program that was started.
 - Malware running as the user while the vault is unlocked can read it. No password manager changes this.
 
 ## Git sync
