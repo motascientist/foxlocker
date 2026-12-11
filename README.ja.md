@@ -103,6 +103,8 @@ FoxLocker はコピーしたパスワードを 30 秒後に消去し、5 分間�
 
 ![Chrome や Bitwarden からパスワードを取り込む](docs/en/import.png)
 
+**1Password** はファイルが要りません。コマンドラインツール（`op`）がインストールされていれば、同じ場所で **Fetch from 1Password** をクリックします。1Password が許可を求め、同じ一覧が開きます。
+
 書き出したファイルには、パスワードがそのまま読める形で入っています。チェックを外さないかぎり、FoxLocker は終了時にこのファイルを削除します。気が変わったら、ほかに何も変更していないかぎり、**Settings → Undo the last import** ですべて元に戻せます。
 
 AI エージェントを使う場合は、エージェントが `fox import <ファイル> --from chrome`（または `bitwarden`）を実行します。同じ一覧が FoxLocker に開いて確認を待ち、エージェントに伝わるのは取り込まれた項目の名前だけです。

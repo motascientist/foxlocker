@@ -43,6 +43,7 @@ T = dict(
     i3="**Lisez la liste.** Les lignes du même site et du même identifiant deviennent une seule entrée. Si le même compte arrive avec des mots de passe différents, FoxLocker garde le plus récent lorsque le fichier indique les dates, et vous demande de choisir lorsqu’il ne les indique pas. Ce que le coffre contient déjà reste tel quel.",
     i4="**Cliquez sur Import.** Les mots de passe non retenus ne sont pas perdus : ils restent dans la note de l’entrée.",
     i_note="Le fichier exporté contient vos mots de passe en clair. FoxLocker le supprime à la fin, sauf si vous décochez la case. Vous avez changé d’avis ? **Settings → Undo the last import** annule tout, tant que rien d’autre n’a été modifié.",
+    i_op="**1Password** ne demande aucun fichier. Avec son outil en ligne de commande (`op`) installé, cliquez sur **Fetch from 1Password** au même endroit : 1Password vous demande l’autorisation, puis la même liste s’ouvre.",
     i_agent="Avec un agent IA, l’agent lance `fox import <fichier> --from chrome` (ou `bitwarden`). La même liste s’ouvre dans FoxLocker pour que vous la confirmiez, et l’agent n’apprend que les noms de ce qui est entré.",
     h_backup="Gardez une copie en lieu sûr",
     b_intro="Votre coffre est un fichier. Si l’ordinateur tombe en panne et qu’il n’existe aucune copie de ce fichier, les mots de passe sont perdus. Choisissez l’une de ces solutions :",

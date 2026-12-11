@@ -38,7 +38,7 @@ const MOCK = (() => {
     boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, review: false, first_seal: false, can_restore: true, synced_elsewhere: false, config, version: '0.3.0', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
     note_of: ({ name }) => items.find((i) => i.name === name)?.note || '',
     use_synced_vault: () => api.boot(),
-    import_open: () => ({ file: 'passwords.csv', format: 'browser', by_command: false, keep_file: false, no_password: 2, other_kinds: 0, groups: [
+    import_open: () => ({ file: 'passwords.csv', format: 'browser', by_command: false, has_file: true, keep_file: false, no_password: 2, other_kinds: 0, groups: [
       { title: 'Personal mail', user: 'ana.ribeiro@postbox.example', host: 'postbox.example', folder: '', exists: true, decided: true, repeats: 0, candidates: [{ date: '', length: 18 }] },
       { title: 'Streaming', user: 'ana.ribeiro@postbox.example', host: 'stream.example', folder: '', exists: false, decided: true, repeats: 2, candidates: [{ date: '', length: 16 }] },
       { title: 'Online shop', user: 'ana', host: 'shop.example', folder: '', exists: false, decided: false, repeats: 1, candidates: [{ date: '', length: 12 }, { date: '', length: 9 }, { date: '', length: 14 }] },

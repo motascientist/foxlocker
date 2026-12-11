@@ -96,6 +96,7 @@ Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_P
 - The export of a browser or of Bitwarden is a file with every password in clear. It is the weakest moment of moving to any password manager: until it is deleted, anything that can read the person's files can read it.
 - The app reads the file, not the `fox` command and not the webview. The window is given titles, usernames, sites, dates and lengths; the `fox` command is given the names of the entries that were made.
 - What was read waits in the app's memory until the person imports or cancels, and is dropped when the vault locks.
+- From 1Password there is no file: the app starts 1Password's command-line tool (`op`), found on the `PATH`, and reads what it prints. 1Password asks the person to allow that. A program named `op` planted earlier on the `PATH` would be started instead; it would receive nothing from the vault, and what it printed would be shown for review like any import.
 - Importing only adds. An entry the vault already has for the same site and username is left alone, whatever the window sends.
 - The export is deleted when the import ends, unless the person asks to keep it. Deleting removes the file; it does not overwrite the disk blocks it used, which no program can promise on an SSD.
 - Passwords that lost to the chosen one are kept in the entry's note, which is sealed with the value.

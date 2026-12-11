@@ -162,6 +162,50 @@ fn bitwarden_json(text: &str) -> Result<Export, String> {
     Ok(export)
 }
 
+/// What 1Password's own command-line tool prints for one item or for many
+/// (`op item get --format json`): one JSON object after another, or a list.
+pub fn read_onepassword(text: &str) -> Result<Export, String> {
+    let mut export = Export { format: "onepassword", entries: Vec::new(), no_password: 0, other_kinds: 0 };
+    let text_of = |value: &serde_json::Value, key: &str| value.get(key).and_then(|v| v.as_str()).unwrap_or_default().trim().to_string();
+    let mut items: Vec<serde_json::Value> = Vec::new();
+    for value in serde_json::Deserializer::from_str(text).into_iter::<serde_json::Value>() {
+        match value.map_err(|_| "unknown_format")? {
+            serde_json::Value::Array(list) => items.extend(list),
+            one => items.push(one),
+        }
+    }
+    for item in &items {
+        if text_of(item, "category") != "LOGIN" {
+            export.other_kinds += 1;
+            continue;
+        }
+        let fields = item.get("fields").and_then(|f| f.as_array()).cloned().unwrap_or_default();
+        let field = |purpose: &str| fields.iter().find(|f| text_of(f, "purpose") == purpose).and_then(|f| f.get("value")).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+        let urls = item.get("urls").and_then(|u| u.as_array()).cloned().unwrap_or_default();
+        let url = urls.iter().find(|u| u.get("primary").and_then(|p| p.as_bool()) == Some(true)).or(urls.first()).map(|u| text_of(u, "href")).unwrap_or_default();
+        let changed = text_of(item, "updated_at");
+        export.entries.push(Incoming {
+            title: text_of(item, "title"),
+            user: field("USERNAME").trim().to_string(),
+            url,
+            password: Zeroizing::new(field("PASSWORD")),
+            note: field("NOTES").trim().to_string(),
+            folder: String::new(),
+            updated: match changed.get(..19) {
+                Some(head) if changed.ends_with('Z') => format!("{head}Z"),
+                _ => String::new(),
+            },
+        });
+    }
+    let before = export.entries.len();
+    export.entries.retain(|e| !e.password.is_empty());
+    export.no_password = before - export.entries.len();
+    if export.entries.is_empty() {
+        return Err("empty".into());
+    }
+    Ok(export)
+}
+
 /// The site of an address, for telling two entries of the same place:
 /// no scheme, no `www.`, no path, lower case.
 pub fn host_of(url: &str) -> String {
@@ -342,6 +386,24 @@ mod tests {
         assert_eq!(read(r#"{"encrypted":true,"data":"2.abc"}"#).err().unwrap(), "encrypted_export");
         assert_eq!(read("just,some,table\n1,2,3\n").err().unwrap(), "unknown_format");
         assert_eq!(read("name,url,username,password\nA,https://a.example.com,ana,\n").err().unwrap(), "empty");
+    }
+
+    #[test]
+    fn what_the_1password_tool_prints_for_one_item_or_for_many() {
+        let one = r#"{"id":"abc","title":"Workflow","category":"LOGIN","updated_at":"2026-03-04T05:06:07Z","vault":{"name":"Team"},
+            "urls":[{"href":"https://old.example.com"},{"primary":true,"href":"https://flow.example.com"}],
+            "fields":[{"id":"username","purpose":"USERNAME","value":"ops@example.com"},{"id":"password","purpose":"PASSWORD","value":"op-s3cret"},
+                      {"id":"notesPlain","purpose":"NOTES","value":"shared"},{"id":"x","label":"Full name","value":"Ops"}]}"#;
+        let export = read_onepassword(one).unwrap();
+        let e = &export.entries[0];
+        assert_eq!((export.format, e.title.as_str(), e.user.as_str(), e.url.as_str(), e.password.as_str(), e.note.as_str(), e.updated.as_str()),
+                   ("onepassword", "Workflow", "ops@example.com", "https://flow.example.com", "op-s3cret", "shared", "2026-03-04T05:06:07Z"));
+        // Several items come one object after another; a card is not a login; a login with no password has nothing to keep.
+        let many = format!("{one}\n{}\n{}", r#"{"title":"Card","category":"CREDIT_CARD","fields":[]}"#, r#"{"title":"Empty","category":"LOGIN","fields":[{"purpose":"USERNAME","value":"a"}]}"#);
+        let export = read_onepassword(&many).unwrap();
+        assert_eq!((export.entries.len(), export.other_kinds, export.no_password), (1, 1, 1));
+        assert_eq!(read_onepassword(&format!("[{one}]")).unwrap().entries.len(), 1);
+        assert_eq!(read_onepassword("[ERROR] not signed in").err().unwrap(), "unknown_format");
     }
 
     #[test]

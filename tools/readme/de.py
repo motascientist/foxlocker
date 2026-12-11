@@ -43,6 +43,7 @@ T = dict(
     i3="**Lesen Sie die Liste.** Zeilen für dieselbe Website und denselben Benutzernamen werden zu einem Eintrag. Kam dasselbe Konto mit verschiedenen Passwörtern, behält FoxLocker das neueste, wenn die Datei die Daten nennt, und bittet Sie um die Wahl, wenn nicht. Was der Tresor schon enthält, bleibt unverändert.",
     i4="**Klicken Sie auf Import.** Die nicht gewählten Passwörter gehen nicht verloren: Sie stehen in der Notiz des Eintrags.",
     i_note="Die exportierte Datei enthält Ihre Passwörter im Klartext. FoxLocker löscht sie am Ende, sofern Sie das Häkchen nicht entfernen. Anders überlegt? **Settings → Undo the last import** nimmt alles zurück, solange seitdem nichts anderes geändert wurde.",
+    i_op="**1Password** braucht keine Datei. Ist das zugehörige Kommandozeilenprogramm (`op`) installiert, klicken Sie an derselben Stelle auf **Fetch from 1Password**: 1Password bittet Sie um Erlaubnis, dann öffnet sich dieselbe Liste.",
     i_agent="Mit einem KI-Agenten führt der Agent `fox import <Datei> --from chrome` (oder `bitwarden`) aus. Dieselbe Liste öffnet sich in FoxLocker zur Bestätigung durch Sie, und der Agent erfährt nur die Namen dessen, was aufgenommen wurde.",
     h_backup="Eine Kopie an einem sicheren Ort aufbewahren",
     b_intro="Ihr Tresor ist eine einzige Datei. Geht der Computer kaputt und es gibt keine Kopie dieser Datei, sind die Passwörter verloren. Wählen Sie einen dieser Wege:",

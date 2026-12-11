@@ -103,6 +103,8 @@ Was eine andere App schon aufbewahrt, müssen Sie nicht noch einmal eintippen. F
 
 ![Passwörter aus Chrome oder Bitwarden übernehmen](docs/en/import.png)
 
+**1Password** braucht keine Datei. Ist das zugehörige Kommandozeilenprogramm (`op`) installiert, klicken Sie an derselben Stelle auf **Fetch from 1Password**: 1Password bittet Sie um Erlaubnis, dann öffnet sich dieselbe Liste.
+
 Die exportierte Datei enthält Ihre Passwörter im Klartext. FoxLocker löscht sie am Ende, sofern Sie das Häkchen nicht entfernen. Anders überlegt? **Settings → Undo the last import** nimmt alles zurück, solange seitdem nichts anderes geändert wurde.
 
 Mit einem KI-Agenten führt der Agent `fox import <Datei> --from chrome` (oder `bitwarden`) aus. Dieselbe Liste öffnet sich in FoxLocker zur Bestätigung durch Sie, und der Agent erfährt nur die Namen dessen, was aufgenommen wurde.

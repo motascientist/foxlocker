@@ -42,6 +42,7 @@ fox rm API_KEY                  delete an entry, after the person allows it in t
 fox set API_KEY                 open the app so a person types the value
 fox import .env --group API     seal every KEY=VALUE of a dotenv file
 fox import passwords.csv --from chrome   bring in a browser or Bitwarden export; the app reads it and the person confirms
+fox import --from 1password [--item NAME]   fetch logins from 1Password through its op tool; no file
 fox check API_KEY               filled? length and date
 fox status                      app running, unlocked, agent access on
 ```

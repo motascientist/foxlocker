@@ -1228,6 +1228,7 @@ fn main() {
             open_url,
             importer::pick_import_file,
             importer::import_open,
+            importer::import_onepassword,
             importer::import_pending,
             importer::import_cancel,
             importer::import_apply,

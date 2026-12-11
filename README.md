@@ -101,6 +101,8 @@ You do not have to type again what another app already keeps. FoxLocker reads th
 
 ![Bring your passwords from Chrome or Bitwarden](docs/en/import.png)
 
+**1Password** needs no file. With its command-line tool (`op`) installed, click **Fetch from 1Password** in the same place: 1Password asks you to allow it, and the same list opens.
+
 The exported file holds your passwords in clear text. FoxLocker deletes it when it finishes, unless you untick that. Changed your mind? **Settings → Undo the last import** takes everything back, as long as nothing else was changed since.
 
 With an AI agent, the agent runs `fox import <file> --from chrome` (or `bitwarden`). The same list opens in FoxLocker for you to confirm, and the agent learns only the names of what entered.

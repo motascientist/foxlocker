@@ -103,6 +103,8 @@ TEMPLATE = """# FoxLocker
 
 ![{h_import}](docs/{shots}/import.png)
 
+{i_op}
+
 {i_note}
 
 {i_agent}

@@ -43,6 +43,7 @@ T = dict(
     i3="**Lee la lista.** Las líneas del mismo sitio y el mismo usuario se convierten en una sola entrada. Si la misma cuenta llegó con contraseñas distintas, FoxLocker se queda con la más reciente cuando el archivo trae las fechas, y te pide elegir cuando no las trae. Lo que la caja fuerte ya tiene se deja como está.",
     i4="**Haz clic en Import.** Las contraseñas que no se eligieron no se pierden: quedan en la nota de la entrada.",
     i_note="El archivo exportado guarda tus contraseñas en texto sin cifrar. FoxLocker lo borra al terminar, salvo que desmarques esa casilla. ¿Cambiaste de idea? **Settings → Undo the last import** lo deshace todo, mientras no se haya cambiado nada más.",
+    i_op="**1Password** no necesita archivo. Con su herramienta de línea de comandos (`op`) instalada, haz clic en **Fetch from 1Password** en el mismo lugar: 1Password te pide permiso y se abre la misma lista.",
     i_agent="Con un agente de IA, el agente ejecuta `fox import <archivo> --from chrome` (o `bitwarden`). La misma lista se abre en FoxLocker para que la confirmes, y el agente solo conoce los nombres de lo que entró.",
     h_backup="Guarda una copia en un lugar seguro",
     b_intro="Tu bóveda es un archivo. Si el equipo deja de funcionar y no hay copia de ese archivo, las contraseñas se pierden. Elige una de estas opciones:",

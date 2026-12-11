@@ -42,6 +42,7 @@ T = dict(
     i3="**Leia a lista.** Linhas do mesmo site e do mesmo usuário viram um item só. Se a mesma conta veio com senhas diferentes, o FoxLocker fica com a mais recente quando o arquivo traz as datas, e pede para você escolher quando não traz. O que o cofre já tem fica como está.",
     i4="**Clique em Importar.** As senhas que não foram escolhidas não se perdem: ficam na nota do item.",
     i_note="O arquivo exportado guarda suas senhas em texto aberto. O FoxLocker apaga esse arquivo ao terminar, a não ser que você desmarque. Mudou de ideia? **Ajustes → Desfazer a última importação** volta tudo atrás, enquanto nada mais tiver sido alterado.",
+    i_op="**O 1Password** não precisa de arquivo. Com o programa de linha de comando dele (`op`) instalado, clique em **Buscar no 1Password** no mesmo lugar: o 1Password pede a sua autorização e a mesma lista abre.",
     i_agent="Com um agente de IA, o agente roda `fox import <arquivo> --from chrome` (ou `bitwarden`). A mesma lista abre no FoxLocker para você confirmar, e o agente fica sabendo só os nomes do que entrou.",
     h_backup="Guarde uma cópia em lugar seguro",
     b_intro="O seu cofre é um arquivo. Se o computador quebrar e não houver cópia desse arquivo, as senhas se perdem. Escolha um destes caminhos:",

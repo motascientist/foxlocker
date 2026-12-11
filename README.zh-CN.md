@@ -103,6 +103,8 @@ FoxLocker 会在 30 秒后清除已复制的密码，并在 5 分钟不使用后
 
 ![从 Chrome 或 Bitwarden 导入密码](docs/en/import.png)
 
+**1Password** 不需要导出文件。安装了它的命令行工具（`op`）之后，在同一处点击 **Fetch from 1Password**：1Password 会请你授权，随后打开同样的列表。
+
 导出的文件以明文保存你的密码。FoxLocker 在导入结束后会删除它，除非你取消勾选。改变主意了？只要之后没有做过其他改动，**Settings → Undo the last import** 可以全部撤销。
 
 配合 AI 智能体使用时，由智能体运行 `fox import <文件> --from chrome`（或 `bitwarden`）。同一个列表会在 FoxLocker 里打开，等你确认，智能体只知道导入了哪些条目的名称。

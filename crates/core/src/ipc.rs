@@ -48,6 +48,11 @@ pub enum Request {
     /// never pass through the caller. Answered with `Imported` once the
     /// person has decided in the window.
     ImportFile { path: String, keep_file: bool },
+    /// Fetch logins from 1Password with its command-line tool and show the
+    /// person what would enter. `item`: one item by name or id; `None`: every
+    /// login. The app runs the tool: no value passes through the caller.
+    /// Answered with `Imported`.
+    ImportOnePassword { item: Option<String> },
 }
 
 /// The value of an entry made by `fox set`. A generated one is made in the

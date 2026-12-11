@@ -71,7 +71,8 @@ enum Cmd {
     },
     /// Seal every KEY=VALUE of a dotenv file into the vault (works locked)
     Import {
-        file: PathBuf,
+        /// The file to read. Not used with --from 1password
+        file: Option<PathBuf>,
         /// Folder for the imported entries
         #[arg(long)]
         group: Option<String>,
@@ -84,14 +85,18 @@ enum Cmd {
         /// Do not turn the comments above each entry into its note
         #[arg(long)]
         no_notes: bool,
-        /// The file is the password export of another app: chrome, edge,
-        /// brave, firefox or bitwarden. The FoxLocker app reads it and shows
-        /// what would enter; this command never sees the passwords.
+        /// Where the passwords come from: the export file of chrome, edge,
+        /// brave, firefox or bitwarden, or 1password itself (through its op
+        /// tool, no file). The FoxLocker app reads them and shows what would
+        /// enter; this command never sees the passwords.
         #[arg(long, value_name = "APP")]
         from: Option<String>,
         /// With --from: leave the export on disk afterwards (it is deleted by default)
         #[arg(long)]
         keep_file: bool,
+        /// With --from 1password: only this item, by name or id (default: every login)
+        #[arg(long, value_name = "NAME")]
+        item: Option<String>,
     },
     /// Is the entry filled? Shows length and date, never the value
     Check { name: String },
@@ -185,11 +190,24 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
         }
 
+        Cmd::Import { from: Some(source), item, .. } if source.eq_ignore_ascii_case("1password") => {
+            eprintln!("asking 1Password, then waiting for you to review the import in the FoxLocker window...");
+            match ask(&Request::ImportOnePassword { item: item.clone() })? {
+                Response::Imported { added, left_out, .. } => {
+                    println!("added ({}): {}", added.len(), added.join(", "));
+                    if left_out > 0 {
+                        println!("left out ({left_out}): already in the vault, or unticked in the window");
+                    }
+                }
+                other => return Err(refusal(other)),
+            }
+        }
         Cmd::Import { file, from: Some(source), keep_file, .. } => {
             const KNOWN: [&str; 5] = ["chrome", "edge", "brave", "firefox", "bitwarden"];
             if !KNOWN.contains(&source.to_lowercase().as_str()) {
-                return Err(format!("--from takes one of: {}", KNOWN.join(", ")));
+                return Err(format!("--from takes one of: {}, 1password", KNOWN.join(", ")));
             }
+            let file = file.as_ref().ok_or("name the exported file")?;
             // The app reads the file itself: it needs the whole path.
             let full = std::fs::canonicalize(file).map_err(|e| format!("{}: {e}", file.display()))?;
             let path = full.display().to_string();
@@ -211,6 +229,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
         }
         Cmd::Import { file, group, kind, replace, no_notes, .. } => {
+            let file = file.as_ref().ok_or("name the file to import")?;
             let path = vault_path(&cli)?;
             let bytes = foxlocker_core::Zeroizing::new(std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?);
             let (pairs, mut unreadable) = parse_dotenv(&String::from_utf8_lossy(&bytes));

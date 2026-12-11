@@ -742,10 +742,10 @@ function renderImport() {
       <input type="checkbox" data-in="importTick" data-i="${i}" ${pick !== LEFT_OUT ? 'checked' : ''} ${g.exists ? 'disabled' : ''} aria-label="${esc(g.title)}">
       <div class="txt"><div class="t">${esc(g.title)}</div><div class="s">${where}</div></div>${choice}</div>`;
   }).join('');
-  const body = `<div class="hint">${esc(t('importFrom', p.file, t('importFormats')[p.format]))}${p.by_command ? ` ${t('importByCommand')}` : ''}</div>
+  const body = `<div class="hint">${esc(p.has_file ? t('importFrom', p.file, t('importFormats')[p.format]) : `${p.file}.`)}${p.by_command ? ` ${t('importByCommand')}` : ''}</div>
     ${facts.length ? `<div class="hint">${facts.join(' ')}</div>` : ''}
     <div class="implist">${rows}</div>
-    <label class="check"><input type="checkbox" data-in="importKeep" ${I.keep ? '' : 'checked'}> ${t('importDelete')}</label>
+    ${p.has_file ? `<label class="check"><input type="checkbox" data-in="importKeep" ${I.keep ? '' : 'checked'}> ${t('importDelete')}</label>` : ''}
     <div class="error" id="imperr">${choosing ? t('importChoose', choosing) : ''}</div>`;
   const scroll = $sheet.querySelector('.sheet-body')?.scrollTop || 0;
   openSheet('import', t('importTitle'), body, `<button class="btn" data-act="closeSheet">${t('cancel')}</button><button class="btn primary" data-act="importApply" ${entering && !choosing ? '' : 'disabled'}>${t('importGo', entering)}</button>`);
@@ -892,7 +892,7 @@ function openSettings(extra = '') {
     <div class="input-row"><button class="btn" data-act="openExisting">${t('openAnother')}</button></div>
     <div class="section-title">${t('importTitle')}</div>
     <div class="hint">${t('importBody')}</div>
-    <div class="input-row"><button class="btn" data-act="importPick">${icon('download', 15)} ${t('importPick')}</button><span id="importundo"></span></div>
+    <div class="input-row"><button class="btn" data-act="importPick">${icon('download', 15)} ${t('importPick')}</button><button class="btn" data-act="importOnePassword">${t('importOp')}</button><span id="importundo"></span></div>
     <div class="error" id="imppickerr"></div>
     <div class="section-title">${t('ghTitle')}</div>
     ${S.boot.sync.enabled
@@ -1109,6 +1109,17 @@ const ACT = {
     } catch (e) {
       const err = document.getElementById('imppickerr');
       if (err) err.textContent = t('importErr')[e] || String(e);
+    }
+  },
+  async importOnePassword(el) {
+    const err = document.getElementById('imppickerr');
+    err.textContent = t('importOpWait');
+    el.disabled = true;
+    try {
+      openImport(await invoke('import_onepassword', { item: null }));
+    } catch (e) {
+      el.disabled = false;
+      if (document.getElementById('imppickerr')) document.getElementById('imppickerr').textContent = t('importErr')[e] || String(e);
     }
   },
   async importApply(el) {

@@ -42,6 +42,7 @@ T = dict(
     i3="**Read the list.** Lines for the same site and username become one entry. If the same account came with different passwords, FoxLocker keeps the newest when the file says the dates, and asks you to choose when it does not. What the vault already has is left as it is.",
     i4="**Click Import.** The passwords that were not chosen are not lost: they stay in the note of the entry.",
     i_note="The exported file holds your passwords in clear text. FoxLocker deletes it when it finishes, unless you untick that. Changed your mind? **Settings → Undo the last import** takes everything back, as long as nothing else was changed since.",
+    i_op="**1Password** needs no file. With its command-line tool (`op`) installed, click **Fetch from 1Password** in the same place: 1Password asks you to allow it, and the same list opens.",
     i_agent="With an AI agent, the agent runs `fox import <file> --from chrome` (or `bitwarden`). The same list opens in FoxLocker for you to confirm, and the agent learns only the names of what entered.",
     h_backup="Keep a copy somewhere safe",
     b_intro="Your vault is one file. If the computer breaks and there is no copy of that file, the passwords are gone. Choose one of these:",

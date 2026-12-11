@@ -45,7 +45,11 @@ With the app closed or locked, only new entries can be added. They wait for the 
 ```
 fox import "C:\path\Chrome Passwords.csv" --from chrome      # also: edge, brave, firefox
 fox import bitwarden_export.json --from bitwarden
+fox import --from 1password                                   # every login; no file
+fox import --from 1password --item "Item name"                # one item
 ```
+
+For 1Password there is no file: the FoxLocker app asks 1Password's own tool (`op`), and 1Password asks the person to allow it. Do not run `op` yourself to read an item.
 
 The person exports the file from the other app and tells you where it is. Do not open, read or copy that file: it holds every password in clear. Pass its path to `fox import --from`; the FoxLocker app reads it and shows the person the list of what would enter. The command waits while they review it, then prints the names of the new entries. The export is deleted afterwards unless you pass `--keep-file`.
 

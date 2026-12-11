@@ -103,6 +103,8 @@ Inutile de retaper ce qu’une autre application conserve déjà. FoxLocker lit 
 
 ![Récupérez vos mots de passe depuis Chrome ou Bitwarden](docs/en/import.png)
 
+**1Password** ne demande aucun fichier. Avec son outil en ligne de commande (`op`) installé, cliquez sur **Fetch from 1Password** au même endroit : 1Password vous demande l’autorisation, puis la même liste s’ouvre.
+
 Le fichier exporté contient vos mots de passe en clair. FoxLocker le supprime à la fin, sauf si vous décochez la case. Vous avez changé d’avis ? **Settings → Undo the last import** annule tout, tant que rien d’autre n’a été modifié.
 
 Avec un agent IA, l’agent lance `fox import <fichier> --from chrome` (ou `bitwarden`). La même liste s’ouvre dans FoxLocker pour que vous la confirmiez, et l’agent n’apprend que les noms de ce qui est entré.

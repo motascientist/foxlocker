@@ -19,6 +19,8 @@ use crate::{github, lock, Activity, Inner, Shared};
 /// An export that was read and waits for the person's decision.
 pub struct Pending {
     pub path: PathBuf,
+    /// False when it came from another app directly: there is no file to delete.
+    has_file: bool,
     format: &'static str,
     groups: Vec<Group>,
     /// For each group: the vault already has an entry for that site and username.
@@ -61,6 +63,7 @@ pub struct PlanView {
     file: String,
     format: &'static str,
     by_command: bool,
+    has_file: bool,
     keep_file: bool,
     no_password: usize,
     other_kinds: usize,
@@ -72,6 +75,7 @@ fn view(pending: &Pending) -> PlanView {
         file: pending.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
         format: pending.format,
         by_command: pending.reply.is_some(),
+        has_file: pending.has_file,
         keep_file: pending.keep_file,
         no_password: pending.no_password,
         other_kinds: pending.other_kinds,
@@ -103,19 +107,77 @@ fn already_there(vault: &Vault, group: &Group) -> bool {
 
 /// Reads the export and leaves it waiting. `Err` is a code the window turns into a sentence.
 pub fn prepare(inner: &mut Inner, path: &Path, keep_file: bool, reply: Option<tokio::sync::oneshot::Sender<Response>>) -> Result<(), String> {
-    inner.reload()?;
-    inner.unlocked()?;
-    inner.editable()?;
+    ready(inner)?;
     let bytes = Zeroizing::new(std::fs::read(path).map_err(|_| "unreadable")?);
     let text = Zeroizing::new(String::from_utf8_lossy(&bytes).into_owned());
-    let export = import::read(&text)?;
+    stage(inner, path.to_path_buf(), true, import::read(&text)?, keep_file, reply)
+}
+
+/// The vault can take an import now.
+pub fn ready(inner: &mut Inner) -> Result<(), String> {
+    inner.reload()?;
+    inner.unlocked()?;
+    inner.editable()
+}
+
+/// Leaves what was read waiting for the person. `path` names where it came from; `has_file` says it is a file that can be deleted.
+pub fn stage(inner: &mut Inner, path: PathBuf, has_file: bool, export: import::Export, keep_file: bool, reply: Option<tokio::sync::oneshot::Sender<Response>>) -> Result<(), String> {
+    ready(inner)?;
     let groups = import::group(export.entries);
     let vault = inner.vault.as_ref().ok_or("locked")?;
     let exists = groups.iter().map(|g| already_there(vault, g)).collect();
     // An earlier one that was never answered is withdrawn.
     cancel(inner, "another import took its place");
-    inner.import = Some(Pending { path: path.to_path_buf(), format: export.format, groups, exists, no_password: export.no_password, other_kinds: export.other_kinds, keep_file, reply });
+    inner.import = Some(Pending { path, has_file, format: export.format, groups, exists, no_password: export.no_password, other_kinds: export.other_kinds, keep_file, reply });
     Ok(())
+}
+
+/// Asks 1Password's own command-line tool for the logins: all of them, or the one named.
+/// 1Password asks the person to allow it. What it prints stays in this process.
+/// `Err` is a code: op_missing | op_refused
+pub fn fetch_onepassword(item: Option<&str>) -> Result<Zeroizing<String>, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let tool = |args: &[&str]| {
+        let mut command = Command::new("op");
+        command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // no console window
+        }
+        command
+    };
+    let finish = |child: std::process::Child| -> Result<Zeroizing<String>, String> {
+        let output = child.wait_with_output().map_err(|_| "op_refused")?;
+        let text = Zeroizing::new(String::from_utf8_lossy(&output.stdout).into_owned());
+        if output.status.success() { Ok(text) } else { Err("op_refused".into()) }
+    };
+    match item {
+        Some(name) => finish(tool(&["item", "get", name, "--format", "json", "--reveal"]).stdin(Stdio::null()).spawn().map_err(|_| "op_missing")?),
+        None => {
+            let list = finish(tool(&["item", "list", "--categories", "Login", "--format", "json"]).stdin(Stdio::null()).spawn().map_err(|_| "op_missing")?)?;
+            let mut get = tool(&["item", "get", "-", "--format", "json", "--reveal"]).spawn().map_err(|_| "op_missing")?;
+            let mut input = get.stdin.take().ok_or("op_refused")?;
+            // Written from another thread: the tool starts answering before it has read the whole list.
+            let writer = std::thread::spawn(move || {
+                let _ = input.write_all(list.as_bytes());
+            });
+            let fetched = finish(get);
+            let _ = writer.join();
+            fetched
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn import_onepassword(state: State<'_, Shared>, item: Option<String>) -> Result<PlanView, String> {
+    ready(&mut lock(&state))?;
+    let item = item.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
+    let text = tauri::async_runtime::spawn_blocking(move || fetch_onepassword(item.as_deref())).await.map_err(|e| e.to_string())??;
+    let mut inner = lock(&state);
+    stage(&mut inner, PathBuf::from("1Password"), false, import::read_onepassword(&text)?, true, None)?;
+    Ok(view(inner.import.as_ref().unwrap()))
 }
 
 /// Drops what waits, telling the command that asked, if one did.
@@ -242,7 +304,7 @@ pub fn import_apply(app: AppHandle, state: State<Shared>, decision: Decision) ->
     inner.import_undo = (!names.is_empty()).then(|| Undo { names: names.clone(), mtime: inner.mtime });
 
     let (mut file_deleted, mut file_kept) = (false, false);
-    if decision.delete_file {
+    if decision.delete_file && pending.has_file {
         file_deleted = std::fs::remove_file(&pending.path).is_ok();
         file_kept = !file_deleted;
     }

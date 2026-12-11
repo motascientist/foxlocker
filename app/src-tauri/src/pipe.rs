@@ -82,6 +82,10 @@ async fn serve_one<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S
             let response = import_file(path, keep_file, &mut read, &app, &shared).await;
             send(&mut write, &response).await;
         }
+        Ok(Request::ImportOnePassword { item }) => {
+            let response = import_onepassword(item, &mut read, &app, &shared).await;
+            send(&mut write, &response).await;
+        }
         Ok(request) => {
             send(&mut write, &answer(request, &app, &shared)).await;
         }
@@ -342,6 +346,47 @@ async fn import_file<R: AsyncBufRead + Unpin + Send>(path: String, keep_file: bo
             return refused("error", message);
         }
     }
+    wait_import(done, read, app, shared).await
+}
+
+/// Fetches logins from 1Password and waits for the person to decide in the window.
+async fn import_onepassword<R: AsyncBufRead + Unpin + Send>(item: Option<String>, read: &mut R, app: &AppHandle, shared: &Shared) -> Response {
+    {
+        let mut inner = lock(shared);
+        if let Some(no) = gate(&inner) {
+            return no;
+        }
+        if let Err(code) = crate::importer::ready(&mut inner) {
+            return refused("error", &code);
+        }
+    }
+    // 1Password asks the person to allow its tool: nothing of ours is held while it waits.
+    let fetched = tokio::task::spawn_blocking(move || crate::importer::fetch_onepassword(item.as_deref())).await;
+    let staged = match fetched {
+        Ok(Ok(text)) => foxlocker_core::import::read_onepassword(&text).map(|export| (export, tokio::sync::oneshot::channel::<Response>())),
+        Ok(Err(code)) => Err(code),
+        Err(_) => Err("op_refused".to_string()),
+    };
+    let done = match staged.and_then(|(export, (reply, done))| {
+        crate::importer::stage(&mut lock(shared), std::path::PathBuf::from("1Password"), false, export, true, Some(reply)).map(|()| done)
+    }) {
+        Ok(done) => done,
+        Err(code) => {
+            let message = match code.as_str() {
+                "op_missing" => "the 1Password command-line tool (op) is not installed on this computer",
+                "op_refused" => "1Password did not hand the items over: unlock the 1Password app, turn on Settings > Developer > Integrate with 1Password CLI, allow the request, and check the item name",
+                "unknown_format" => "the answer of the 1Password tool was not understood",
+                "empty" => "1Password returned no login with a password",
+                other => other,
+            };
+            return refused("error", message);
+        }
+    };
+    wait_import(done, read, app, shared).await
+}
+
+/// Shows the staged import and waits for the person's answer.
+async fn wait_import<R: AsyncBufRead + Unpin + Send>(done: tokio::sync::oneshot::Receiver<Response>, read: &mut R, app: &AppHandle, shared: &Shared) -> Response {
     bring_to_front(app);
     let _ = app.emit("import", ());
     let gone = async {
@@ -648,7 +693,7 @@ fn answer(request: Request, app: &AppHandle, shared: &Shared) -> Response {
             vault: inner.path().map(|p| p.display().to_string()).unwrap_or_default(),
         },
 
-        Request::Run { .. } | Request::Set { .. } | Request::Remove { .. } | Request::Import { .. } | Request::ImportFile { .. } => refused("error", "handled elsewhere"),
+        Request::Run { .. } | Request::Set { .. } | Request::Remove { .. } | Request::Import { .. } | Request::ImportFile { .. } | Request::ImportOnePassword { .. } => refused("error", "handled elsewhere"),
 
         Request::Check { name } => {
             if let Some(no) = gate(&inner) {
