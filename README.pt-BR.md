@@ -153,7 +153,7 @@ O FoxLocker precisa estar aberto e destrancado. Os comandos que o agente pode us
 ## Perguntas comuns
 
 **É seguro?**
-Cada senha é cifrada no seu computador antes de ser gravada, e a chave que abre o arquivo nunca fica dentro do arquivo. O código é público, então qualquer pessoa pode conferir. Ele ainda não passou pela revisão de uma empresa de segurança independente. Os detalhes estão no [SECURITY.md](SECURITY.md) (em inglês).
+Cada senha é criptografada no seu computador antes de ser gravada, e a chave que abre o arquivo nunca fica dentro do arquivo. O código é público, então qualquer pessoa pode conferir. Ele ainda não passou pela revisão de uma empresa de segurança independente. Os detalhes estão no [SECURITY.md](SECURITY.md) (em inglês).
 
 **Precisa de internet?**
 Não. O FoxLocker não se conecta a nada, a não ser que você ligue a cópia no GitHub.

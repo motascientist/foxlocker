@@ -73,7 +73,7 @@ T = dict(
     w8="O FoxLocker diz que este não é o cofre que este computador conhece", w8d="A chave dentro do arquivo foi trocada, então ele deixou de ser o seu cofre. Clique em **Devolver a cópia em que este computador confiava**. Essa tela nunca pede a frase-mestra nem as 24 palavras; não as digite em lugar nenhum por causa dela.",
     h_faq="Perguntas comuns",
     q1="É seguro?",
-    q1a="Cada senha é cifrada no seu computador antes de ser gravada, e a chave que abre o arquivo nunca fica dentro do arquivo. O código é público, então qualquer pessoa pode conferir. Ele ainda não passou pela revisão de uma empresa de segurança independente. Os detalhes estão no [SECURITY.md](SECURITY.md) (em inglês).",
+    q1a="Cada senha é criptografada no seu computador antes de ser gravada, e a chave que abre o arquivo nunca fica dentro do arquivo. O código é público, então qualquer pessoa pode conferir. Ele ainda não passou pela revisão de uma empresa de segurança independente. Os detalhes estão no [SECURITY.md](SECURITY.md) (em inglês).",
     q2="Precisa de internet?", q2a="Não. O FoxLocker não se conecta a nada, a não ser que você ligue a cópia no GitHub.",
     q3="Ele digita a senha no navegador para mim?", q3a="Não. Você copia a senha no FoxLocker e cola no site.",
     q4="Funciona no celular ou no Mac?", q4a="Ainda não. Só no Windows.",
