@@ -18,6 +18,8 @@ Como o FoxLocker é feito, para quem quer conferir, automatizar ou compilar. Par
 
 Precisa do [Git](https://git-scm.com) instalado no computador.
 
+O cofre continua na pasta onde você o colocou: essa pasta passa a ser a cópia do repositório, e todos os arquivos de cofre que estiverem nela (`*.fox.env`) vão juntos. Começando pela primeira tela, ainda sem cofre, o repositório vai para `Documentos\<nome>`.
+
 1. Crie um **repositório privado e vazio** no GitHub.
 2. No aplicativo: **Ajustes → Sincronização com o GitHub** (ou **Usar um repositório do GitHub** na primeira tela).
 3. Digite `usuario/repositorio`. Deixe o token vazio se o Git deste computador já acessa o GitHub; caso contrário, cole um token (clássico: escopo `repo`; fine-grained: *Contents, leitura e escrita*, só naquele repositório).

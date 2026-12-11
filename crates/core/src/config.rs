@@ -12,6 +12,8 @@ pub struct Config {
     /// Public key seen when this machine first opened the vault. A different
     /// key in the file later means someone replaced the header.
     pub pinned_recipient: Option<String>,
+    /// The vault that syncs with GitHub, wherever its folder is: the way back after opening another file.
+    pub synced_path: Option<PathBuf>,
     /// "pt" or "en"; empty = follow the system.
     pub lang: String,
     /// "light", "dark" or "system".
@@ -33,6 +35,7 @@ impl Default for Config {
         Config {
             vault_path: None,
             pinned_recipient: None,
+            synced_path: None,
             lang: String::new(),
             theme: "system".into(),
             autolock_minutes: 5,

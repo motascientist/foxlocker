@@ -85,11 +85,24 @@ function brandAvatar(slug, big) {
     path.setAttribute('d', BRANDS[slug].slice(6));
     symbol.appendChild(path);
     document.getElementById('brandsprite').appendChild(symbol);
+    // Many marks sit off the middle of their 24-unit box. Frame each one by what
+    // is actually drawn, so it lands in the centre of the tile.
+    const probe = document.createElementNS(ns, 'svg');
+    probe.setAttribute('style', 'position:absolute;width:24px;height:24px;visibility:hidden');
+    const drawn = path.cloneNode();
+    probe.appendChild(drawn);
+    document.body.appendChild(probe);
+    const box = drawn.getBBox();
+    probe.remove();
+    if (box.width > 0 && box.height > 0) {
+      const side = Math.max(box.width, box.height, 18);
+      symbol.setAttribute('viewBox', `${box.x + box.width / 2 - side / 2} ${box.y + box.height / 2 - side / 2} ${side} ${side}`);
+    }
   }
   const hex = BRANDS[slug].slice(0, 6);
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const ink = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? '#0c0c0d' : '#ffffff';
-  return `<span class="avatar brand${big ? ' big' : ''}" style="--av-bg:#${hex};--av-ink:${ink}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#b-${slug}"/></svg></span>`;
+  return `<span class="avatar branded${big ? ' big' : ''}" style="--av-bg:#${hex};--av-ink:${ink}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#b-${slug}"/></svg></span>`;
 }
 
 function avatar(item, big) {

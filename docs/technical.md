@@ -18,6 +18,8 @@ How FoxLocker is built, for people who want to check it, script it or compile it
 
 Needs [Git](https://git-scm.com) installed on the computer.
 
+The vault stays in the folder where you put it: that folder becomes the checkout of the repository, and every vault file in it (`*.fox.env`) travels together. Started from the first screen, with no vault yet, the repository goes to `Documents\<name>`.
+
 1. Create an **empty private repository** on GitHub.
 2. In the app: **Settings → GitHub sync** (or **Use a GitHub repository** on the first screen).
 3. Type `owner/name`. Leave the token empty if Git on this computer already reaches GitHub; otherwise paste a token (classic: scope `repo`; fine-grained: *Contents, read and write*, for that repository only).

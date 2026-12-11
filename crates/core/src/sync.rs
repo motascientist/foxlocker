@@ -65,6 +65,11 @@ pub fn enabled(vault: &Path) -> bool {
         && run(&dir, &["remote"]).map(|o| !o.is_empty()).unwrap_or(false)
 }
 
+/// True when the folder is already part of a Git work tree, with or without a remote.
+pub fn in_work_tree(dir: &Path) -> bool {
+    run(dir, &["rev-parse", "--is-inside-work-tree"]).map(|o| o == "true").unwrap_or(false)
+}
+
 /// "owner/name" of the remote, for display.
 pub fn remote_label(vault: &Path) -> Option<String> {
     let url = run(&dir_of(vault), &["remote", "get-url", "origin"]).ok()?;
@@ -296,7 +301,7 @@ pub fn connect(owner: &str, name: &str, token: &str, dest: &Path) -> Result<Path
     // GitHub account already used on the machine.
     let url = format!("https://{owner}@github.com/{owner}/{name}.git");
     let mut command = base();
-    command.args(["clone", "--quiet", &url]).arg(dest);
+    command.args(["clone", "--quiet", "-c", "core.autocrlf=false", &url]).arg(dest);
     if finish(command).is_err() {
         if !token.is_empty() {
             let _ = credential("reject", owner, token);
@@ -312,6 +317,23 @@ pub fn connect(owner: &str, name: &str, token: &str, dest: &Path) -> Result<Path
         run(dest, &["checkout", "--quiet", "-B", "main"])?;
     }
     Ok(vault_in(dest))
+}
+
+/// Moves a fresh clone into the folder that already holds the vault, so the
+/// folder itself becomes the checkout. Nothing in the folder is replaced: a
+/// name on both sides stops it before anything moves.
+pub fn adopt(staging: &Path, folder: &Path) -> Result<(), String> {
+    let entries: Vec<_> = std::fs::read_dir(staging).map_err(|e| e.to_string())?.flatten().collect();
+    for entry in &entries {
+        if folder.join(entry.file_name()).exists() {
+            let vault = is_vault_name(&entry.file_name().to_string_lossy());
+            return Err(if vault { "remote_has_vault" } else { "folder_busy" }.into());
+        }
+    }
+    for entry in &entries {
+        std::fs::rename(entry.path(), folder.join(entry.file_name())).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -360,6 +382,59 @@ mod tests {
         sync(&vault, "add Z").unwrap();
         let merged = std::fs::read_to_string(&vault).unwrap();
         assert!(merged.contains("Z=0") && merged.contains("B=2"), "{merged}");
+    }
+
+    #[test]
+    fn a_clone_moves_into_the_folder_the_vault_is_already_in() {
+        let tmp = tempfile::tempdir().unwrap();
+        let remote = tmp.path().join("remote.git");
+        let seed = tmp.path().join("seed");
+        let folder = tmp.path().join("Documents").join("vault");
+        let git = |dir: &Path, args: &[&str]| run(dir, args).unwrap();
+        git(tmp.path(), &["init", "--quiet", "--bare", "-b", "main", remote.to_str().unwrap()]);
+        // The repository already holds a file of its own.
+        git(tmp.path(), &["clone", "--quiet", remote.to_str().unwrap(), seed.to_str().unwrap()]);
+        for (key, value) in [("core.autocrlf", "false"), ("user.name", "t"), ("user.email", "t@example.com")] {
+            git(&seed, &["config", key, value]);
+        }
+        git(&seed, &["checkout", "--quiet", "-B", "main"]);
+        std::fs::write(seed.join("README.md"), "mine\n").unwrap();
+        git(&seed, &["add", "README.md"]);
+        git(&seed, &["commit", "--quiet", "-m", "readme"]);
+        git(&seed, &["push", "--quiet", "-u", "origin", "main"]);
+
+        std::fs::create_dir_all(&folder).unwrap();
+        let vault = folder.join(VAULT_FILE);
+        let second = folder.join("work.fox.env");
+        std::fs::write(&vault, "A=1\n").unwrap();
+        std::fs::write(&second, "W=1\n").unwrap();
+        assert!(!in_work_tree(&folder) && !enabled(&vault));
+
+        let clone = |name: &str| {
+            let staging = folder.join(name);
+            git(tmp.path(), &["clone", "--quiet", "-c", "core.autocrlf=false", remote.to_str().unwrap(), staging.to_str().unwrap()]);
+            for (key, value) in [("core.autocrlf", "false"), ("user.name", "t"), ("user.email", "t@example.com")] {
+                git(&staging, &["config", key, value]);
+            }
+            staging
+        };
+        // A name on both sides stops it, and the folder is left as it was.
+        std::fs::write(folder.join("README.md"), "local\n").unwrap();
+        let staging = clone(".a");
+        assert_eq!(adopt(&staging, &folder).unwrap_err(), "folder_busy");
+        assert!(!folder.join(".git").exists());
+        assert_eq!(std::fs::read_to_string(folder.join("README.md")).unwrap(), "local\n");
+        std::fs::remove_file(folder.join("README.md")).unwrap();
+
+        adopt(&staging, &folder).unwrap();
+        assert!(enabled(&vault));
+        assert_eq!(std::fs::read_to_string(&vault).unwrap(), "A=1\n");
+        assert_eq!(std::fs::read_to_string(folder.join("README.md")).unwrap().trim_end(), "mine");
+        // Both vaults of the folder travel, and the push reaches the remote.
+        sync(&vault, "add vault").unwrap();
+        let sent = git(&folder, &["ls-tree", "--name-only", "origin/main"]);
+        assert!(sent.contains(VAULT_FILE) && sent.contains("work.fox.env") && sent.contains("README.md"), "{sent}");
+        assert!(git(&folder, &["status", "--porcelain"]).is_empty());
     }
 
     #[test]

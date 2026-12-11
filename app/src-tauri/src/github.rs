@@ -1,12 +1,12 @@
 //! GitHub sync for the window: connect a private repository once, then every
 //! change is committed and pushed in the background.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use foxlocker_core::seal::{self, SealKey};
-use foxlocker_core::{config, sync, Vault};
+use foxlocker_core::{sync, Vault};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::{lock, Inner, Shared};
 
@@ -30,6 +30,11 @@ pub fn refresh_enabled(inner: &mut Inner) {
             error: String::new(),
             repo: path.as_deref().and_then(sync::remote_label).unwrap_or_default(),
         };
+    }
+    // Remembered so the app can offer the way back after another file is opened.
+    if enabled && inner.config.synced_path != path {
+        inner.config.synced_path = path;
+        let _ = inner.config.save();
     }
 }
 
@@ -109,18 +114,36 @@ pub fn sync_now(app: AppHandle, state: State<Shared>) {
 
 #[derive(Serialize)]
 pub struct Connected {
-    /// moved: the open vault now lives in the repository
+    /// moved: the open vault, in the folder where it already was, now syncs
     /// found: the repository already had a vault; it is now the open one
     /// empty: nothing anywhere yet; create the vault at `path`
     outcome: &'static str,
     path: String,
 }
 
+/// Makes `folder` the checkout of the repository, keeping what the folder already holds.
+/// The clone is made beside the files and moved in only when no name collides.
+fn connect_in(owner: &str, name: &str, token: &str, folder: &Path) -> Result<(), String> {
+    if sync::in_work_tree(folder) {
+        return Err("in_repo".into());
+    }
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let staging = folder.join(".fox-connect");
+    if staging.exists() {
+        std::fs::remove_dir_all(&staging).map_err(|e| e.to_string())?;
+    }
+    sync::connect(owner, name, token, &staging)?;
+    let moved = sync::adopt(&staging, folder);
+    let _ = std::fs::remove_dir_all(&staging);
+    moved
+}
+
+/// The vault stays where the person put it: its own folder becomes the checkout.
+/// With no vault open, the repository goes to Documents, under its own name.
 #[tauri::command]
 pub async fn github_connect(app: AppHandle, state: State<'_, Shared>, repo: String, token: String) -> Result<Connected, String> {
     let (owner, name) = sync::parse_repo(&repo).ok_or("bad_repo")?;
     let token = token.trim().to_string();
-    let dest = config::dir().join("vault-repo");
     let current = {
         let inner = lock(&state);
         if inner.sync.enabled {
@@ -128,21 +151,23 @@ pub async fn github_connect(app: AppHandle, state: State<'_, Shared>, repo: Stri
         }
         inner.path().filter(|p| p.exists())
     };
-    if dest.exists() {
-        // A leftover from an earlier attempt is set aside, never deleted.
-        let stamp = foxlocker_core::now().replace(':', "-");
-        std::fs::rename(&dest, config::dir().join(format!("vault-repo.{stamp}"))).map_err(|e| e.to_string())?;
-    }
-    std::fs::create_dir_all(config::dir()).map_err(|e| e.to_string())?;
-    let vault_file = sync::connect(&owner, &name, &token, &dest)?;
+    let folder = match &current {
+        Some(path) => path.parent().map(Path::to_path_buf).ok_or("bad_repo")?,
+        None => app.path().document_dir().map_err(|e| e.to_string())?.join(&name),
+    };
+    connect_in(&owner, &name, &token, &folder)?;
+    let vault_file = current.clone().unwrap_or_else(|| sync::vault_in(&folder));
     let shown = vault_file.display().to_string();
 
-    let outcome = match (vault_file.exists(), current) {
-        (true, Some(_)) => {
-            let _ = std::fs::remove_dir_all(&dest);
-            return Err("remote_has_vault".into());
+    let outcome = match (current.is_some(), vault_file.exists()) {
+        (true, _) => {
+            let mut inner = lock(&state);
+            refresh_enabled(&mut inner);
+            drop(inner);
+            after_change(&app, state.inner(), "add vault".into());
+            "moved"
         }
-        (true, None) => {
+        (false, true) => {
             let vault = Vault::load(&vault_file).map_err(|e| e.to_string())?;
             let mut inner = lock(&state);
             inner.config.vault_path = Some(vault_file.clone());
@@ -154,18 +179,7 @@ pub async fn github_connect(app: AppHandle, state: State<'_, Shared>, repo: Stri
             refresh_enabled(&mut inner);
             "found"
         }
-        (false, Some(current)) => {
-            std::fs::copy(&current, &vault_file).map_err(|e| e.to_string())?;
-            let mut inner = lock(&state);
-            inner.config.vault_path = Some(vault_file.clone());
-            inner.config.save().map_err(|e| e.to_string())?;
-            inner.mtime = std::fs::metadata(&vault_file).and_then(|m| m.modified()).ok();
-            refresh_enabled(&mut inner);
-            drop(inner);
-            after_change(&app, state.inner(), "add vault".into());
-            "moved"
-        }
-        (false, None) => "empty",
+        (false, false) => "empty",
     };
     Ok(Connected { outcome, path: shown })
 }

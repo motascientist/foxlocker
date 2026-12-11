@@ -274,15 +274,15 @@ select.input.kindsel { height: 28px; padding: 0 4px; font-size: 12px; color: var
 }
 /* A brand's tile: its colour lit from the top left, a thin highlight along
    the upper edge and a soft shadow of the same colour underneath. */
-.avatar.brand {
+.avatar.branded {
   background: linear-gradient(150deg, color-mix(in srgb, var(--av-bg) 78%, #fff) 0%, var(--av-bg) 46%, color-mix(in srgb, var(--av-bg) 82%, #000) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.32),
     inset 0 0 0 1px rgba(128, 128, 128, 0.22),
     0 6px 14px -7px color-mix(in srgb, var(--av-bg) 75%, transparent);
 }
-.avatar.brand svg { width: 20px; height: 20px; display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22)); }
-.avatar.brand.big svg { width: 28px; height: 28px; }
+.avatar.branded svg { width: 20px; height: 20px; display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22)); }
+.avatar.branded.big svg { width: 28px; height: 28px; }
 .avatar.big { width: 52px; height: 52px; border-radius: 14px; font-size: 19px; }
 
 .detail { overflow: auto; min-width: 0; }
@@ -398,7 +398,7 @@ select.input.full { height: 40px; width: 100%; padding: 0 10px; }
 /* ---- the mark, the chained crest and the opening of the vault ---- */
 .mark { display: block; flex: none; overflow: visible; }
 .empty .glyph { --mark-gap: var(--hover); }
-.avatar:not(.brand) {
+.avatar:not(.branded) {
   background: linear-gradient(150deg, color-mix(in srgb, var(--av-bg) 90%, var(--ink)) 0%, var(--av-bg) 60%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px var(--line-2);
 }

@@ -183,8 +183,8 @@ try:
         page.click("[data-act=edit]")
         page.fill("#eurl", "https://dash.cloudflare.com/profile/api-tokens")
         page.click("[data-act=saveItem]")
-        page.wait_for_selector(".row[data-name=DNS_API] .avatar.brand")
-        check("an entry of a known service shows its mark, with no network", page.locator("#detail .avatar.brand use").get_attribute("href") == "#b-cloudflare" and page.locator("#b-cloudflare path").count() == 1)
+        page.wait_for_selector(".row[data-name=DNS_API] .avatar.branded")
+        check("an entry of a known service shows its mark, with no network", page.locator("#detail .avatar.branded use").get_attribute("href") == "#b-cloudflare" and page.locator("#b-cloudflare path").count() == 1)
         text = read_vault()
         check("a token keeps its kind and expiry", "#: kind = token" in text and "#: expires = 2030-01-31" in text and "tok_abc" not in text)
 

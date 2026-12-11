@@ -301,8 +301,9 @@ fn trusted_text(inner: &Inner) -> Option<String> {
     config::load_trusted_copy(inner.config.pinned_recipient.as_ref()?, &inner.file_name()?)
 }
 
-fn synced_vault_path() -> PathBuf {
-    foxlocker_core::sync::vault_in(&config::dir().join("vault-repo"))
+/// The synced vault this computer last used. Before 0.2.1 it always lived in the app's own folder.
+fn synced_vault_path(config: &Config) -> PathBuf {
+    config.synced_path.clone().unwrap_or_else(|| foxlocker_core::sync::vault_in(&config::dir().join("vault-repo")))
 }
 
 fn boot_of(inner: &Inner) -> Boot {
@@ -315,8 +316,8 @@ fn boot_of(inner: &Inner) -> Boot {
         first_seal: inner.first_seal,
         can_restore: trusted_text(inner).is_some(),
         synced_elsewhere: {
-            let synced = synced_vault_path();
-            synced.exists() && inner.path().is_some_and(|p| p != synced)
+            let synced = synced_vault_path(&inner.config);
+            !inner.sync.enabled && synced.exists() && inner.path().is_some_and(|p| p != synced)
         },
         config: {
             let mut config = inner.config.clone();
@@ -564,7 +565,7 @@ fn note_of(state: State<Shared>, name: String) -> Result<String, String> {
 /// Back to the vault that syncs, after a detour through another file.
 #[tauri::command]
 fn use_synced_vault(state: State<Shared>) -> Result<Boot, String> {
-    let path = synced_vault_path();
+    let path = synced_vault_path(&lock(&state).config);
     let vault = Vault::load(&path).map_err(|e| e.to_string())?;
     let mut inner = lock(&state);
     let same_key = inner.vault.as_ref().is_some_and(|v| v.recipient == vault.recipient);
