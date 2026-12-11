@@ -332,9 +332,6 @@ function screenRecoveryKit(key) {
     <button class="btn primary big" id="kgo" data-act="enter" disabled>${t('continue')}</button>`);
 }
 
-function syncedBanner(slim) {
-  return S.boot.synced_elsewhere ? `<div class="banner${slim ? ' slim' : ''}">${t('notSynced')} <button class="link" data-act="useSynced">${t('useSynced')}</button></div>` : '';
-}
 
 async function showApprovals() {
   const $root = document.getElementById('approve-root');
@@ -405,7 +402,6 @@ function screenLock(message) {
     <h1 class="wordmark">${APP}</h1>
     <div class="path" title="${esc(S.boot.vault_path)}">${esc(file)}</div>
     ${S.boot.header_changed ? `<div class="banner">${t('headerChanged')}</div>` : ''}
-    ${syncedBanner()}
     <form class="gate-actions" data-form="unlock">
       <div class="input-wrap"><input class="input" id="pass" type="password" placeholder="${t('passphrase')}" autocomplete="off" spellcheck="false" autofocus>
       <button class="iconbtn" type="button" data-act="peek" data-for="pass" tabindex="-1">${icon('eye')}</button></div>
@@ -414,9 +410,9 @@ function screenLock(message) {
     </form>
     <div class="gate-links">
       <button class="link" data-act="goRecover">${t('useRecovery')}</button>
-      <button class="link" data-act="${S.boot.sync.enabled && !S.boot.synced_elsewhere ? 'askLeaveSynced' : 'openExisting'}">${t('openAnother')}</button>
-    </div>
-    <div id="leave"></div>`);
+      <button class="link" data-act="openExisting">${t('openAnother')}</button>
+      ${S.boot.synced_elsewhere ? `<button class="link" data-act="useSynced">${t('useSynced')}</button>` : ''}
+    </div>`);
 }
 
 function screenRecover(newDevice) {
@@ -444,7 +440,6 @@ async function enterMain() {
       <div class="rail-foot" id="railfoot"></div>
     </aside>
     <section class="listcol">
-      ${syncedBanner(true)}
       <div class="listhead">
         <div class="searchbox">${icon('search', 16)}<input class="input" id="q" placeholder="${t('search')}" spellcheck="false" data-in="query" value="${esc(S.query)}"></div>
         <button class="btn primary" data-act="new" title="Ctrl+N">${icon('plus', 16)} ${t('new')}</button>
@@ -526,7 +521,7 @@ function renderRail() {
       <div class="txt"><b>${t('agent')}</b><span class="${on ? 'on' : ''}">${on ? t('agentOn') : t('agentOff')}</span></div>
       <button class="switch" role="switch" aria-checked="${on}" aria-label="${t('agent')}" data-act="toggleAgent"></button>
     </div>
-    ${S.boot.sync.enabled ? `<button class="nav ${S.boot.sync.state === 'error' ? 'bad' : ''}" data-act="syncNow" title="${esc(S.boot.sync.error || S.boot.sync.repo)}">${icon('cloud', 17)}<span class="name">${syncLabel()}</span></button>` : ''}
+    ${S.boot.synced_elsewhere ? `<button class="nav" data-act="useSynced" title="${esc(S.boot.sync.repo)}">${icon('cloud', 17)}<span class="name">${t('useSynced')}</span></button>` : S.boot.sync.enabled ? `<button class="nav ${S.boot.sync.state === 'error' ? 'bad' : ''}" data-act="syncNow" title="${esc(S.boot.sync.error || S.boot.sync.repo)}">${icon('cloud', 17)}<span class="name">${syncLabel()}</span></button>` : ''}
     <button class="nav" data-act="activity" title="${t('activity')}">${icon('activity', 17)}<span class="name">${t('activity')}</span></button>
     <button class="nav" data-act="settings" title="${t('settings')}">${icon('settings', 17)}<span class="name">${t('settings')}</span></button>
     <button class="nav" data-act="lock" title="${t('lockNow')} (Ctrl+L)">${icon('lock', 17)}<span class="name">${t('lockNow')}</span></button>`;
@@ -858,10 +853,6 @@ const ACT = {
   async pickNew() {
     const path = await invoke('pick_new_vault');
     if (path) { C.path = path; document.getElementById('cpath').textContent = path; checkCreate(); }
-  },
-  // Leaving the synced vault from the lock screen is said first: it was done by accident before.
-  askLeaveSynced() {
-    document.getElementById('leave').innerHTML = `<div class="banner">${t('leaveSynced')} <button class="link" data-act="openExisting">${t('leaveGo')}</button></div>`;
   },
   async openExisting() {
     const path = await invoke('pick_existing_vault');
