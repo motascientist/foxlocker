@@ -86,6 +86,7 @@ Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_P
 - The webview runs under a Content-Security-Policy with no inline or evaluated scripts and no network access.
 - A value is sent to the webview only when the person presses **Show**. Copy is done on the Rust side.
 - Clipboard: excluded from Windows clipboard history and cloud sync, cleared after the configured time if unchanged.
+- The app and the command hold the vault while they read, change and write it, so two of them never undo each other's change, and the app refuses to save over a file that was written since it read it. Files are flushed to the disk before they replace the old ones. A sync client or an editor does not take part in this: what they write is found by the seal.
 - The unlocked private key is held in process memory until lock, auto-lock or exit. Memory is not locked against swapping.
 - Malware running as the user while the vault is unlocked can read it. No password manager changes this.
 

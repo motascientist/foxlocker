@@ -180,6 +180,14 @@ impl Inner {
     fn write(&mut self) -> Result<(), String> {
         let path = self.path().ok_or("no vault")?;
         let vault = self.vault.as_ref().ok_or("no vault")?;
+        let _held = foxlocker_core::lock::hold(&path).map_err(|e| e.to_string())?;
+        // What is in memory was read at `mtime`. If the file was written since
+        // (the fox command, a sync client), saving now would undo that change:
+        // refuse, and let the next read bring it in.
+        let on_disk = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        if self.mtime.is_some() && on_disk.is_some() && on_disk != self.mtime {
+            return Err("changed_outside".into());
+        }
         vault.save(&path).map_err(|e| e.to_string())?;
         self.mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
         Ok(())
@@ -227,6 +235,7 @@ impl Inner {
             if p == path || !p.file_name().and_then(|f| f.to_str()).is_some_and(foxlocker_core::sync::is_vault_name) {
                 continue;
             }
+            let _held = foxlocker_core::lock::hold(&p).map_err(|e| e.to_string())?;
             if let Ok(mut other) = Vault::load(&p) {
                 if other.recipient == current.recipient {
                     other.adopt_header(current);
@@ -593,6 +602,7 @@ fn restore_trusted(state: State<Shared>) -> Result<Boot, String> {
     }
     let name = inner.file_name().ok_or("no vault")?;
     let stamp = foxlocker_core::now().replace(':', "-");
+    let _held = foxlocker_core::lock::hold(&path).map_err(|e| e.to_string())?;
     if path.exists() {
         std::fs::rename(&path, path.with_file_name(format!("{name}.replaced-{stamp}"))).map_err(|e| e.to_string())?;
     }

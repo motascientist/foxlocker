@@ -111,6 +111,17 @@ KNOWN = "known-value-7f3a9c21"
 (tmp / "known.env").write_text(f"KNOWN_SECRET={KNOWN}\n")
 code, out, err = fox("import", str(tmp / "known.env"))
 check("import seals a dotenv file with the vault locked", code == 0 and KNOWN not in vault.read_text(), out + err)
+# Commands that write at the same moment do not undo each other.
+# Each import reads the file, seals its entries and writes the file back: long
+# enough for the others to do the same in between.
+for batch in range(6):
+    (tmp / f"batch{batch}.env").write_text("".join(f"AT_ONCE_{batch}_{n}=value-{batch}-{n}\n" for n in range(25)))
+together = [subprocess.Popen([FOX, "import", str(tmp / f"batch{batch}.env")], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for batch in range(6)]
+ended = [(p.communicate(timeout=120), p.returncode) for p in together]
+text = vault.read_text()
+missing = [f"{batch}_{n}" for batch in range(6) for n in range(25) if f"AT_ONCE_{batch}_{n}=sealed:" not in text]
+check("six imports writing at once all leave their entries", not missing and all(code == 0 for _, code in ended), f"{len(missing)} missing: {ended}")
+
 # What exists is never replaced or deleted from the command alone.
 before = vault.read_text()
 code, out, err = fox("set", "API_TOKEN", "--generate")

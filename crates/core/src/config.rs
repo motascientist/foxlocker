@@ -53,6 +53,10 @@ pub fn dir() -> PathBuf {
     if let Ok(custom) = std::env::var("FOX_HOME") {
         return PathBuf::from(custom);
     }
+    // This crate's own tests never touch the profile of whoever runs them.
+    #[cfg(test)]
+    return std::env::temp_dir().join("foxlocker-core-tests");
+    #[cfg(not(test))]
     home_under(&dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")))
 }
 
@@ -122,8 +126,7 @@ pub fn save_device_key(recipient: &str, wrapped: &str) -> std::io::Result<()> {
     }
     // Written beside and moved into place: a crash never leaves half a key.
     let beside = file.with_extension("key.new");
-    std::fs::write(&beside, wrapped)?;
-    std::fs::rename(beside, file)
+    crate::lock::write_whole(&file, &beside, wrapped.as_bytes())
 }
 
 /// Where this device keeps the last copy of a vault file it trusted: what
@@ -146,8 +149,7 @@ pub fn save_trusted_copy(recipient: &str, vault_file: &str, text: &str) -> std::
         std::fs::create_dir_all(parent)?;
     }
     let beside = file.with_extension("trusted.new");
-    std::fs::write(&beside, text)?;
-    std::fs::rename(beside, file)
+    crate::lock::write_whole(&file, &beside, text.as_bytes())
 }
 
 pub fn activity_file() -> PathBuf {

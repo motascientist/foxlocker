@@ -208,6 +208,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             } else {
                 // Locked or closed: new entries only, sealed with the public
                 // key. They wait for the person to confirm them at unlock.
+                // Nobody else writes the file between this read and the save below.
+                let held = foxlocker_core::lock::hold(&path).map_err(|e| e.to_string())?;
                 let mut vault = Vault::load(&path).map_err(|e| format!("{}: {e}", path.display()))?;
                 same_key(&vault)?;
                 if *replace && entries.iter().any(|e| vault.get(&e.name).is_ok()) {
@@ -233,6 +235,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     vault.add_folder(&folder);
                 }
                 vault.save(&path).map_err(|e| e.to_string())?;
+                drop(held);
                 if foxlocker_core::sync::enabled(&path) {
                     match foxlocker_core::sync::sync(&path, &format!("import {} entries", added.len())) {
                         Ok(()) => println!("synced"),
@@ -316,6 +319,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 Some(value) => {
                     // Locked or closed: a new entry only. It carries no seal
                     // and waits for the person to confirm it at unlock.
+                    // Nobody else writes the file between this read and the save below.
+                    let held = foxlocker_core::lock::hold(&path).map_err(|e| e.to_string())?;
                     let mut vault = Vault::load(&path).map_err(|e| format!("{}: {e}", path.display()))?;
                     // Sealing to a replaced public key would hand the value to someone else.
                     same_key(&vault)?;
@@ -339,6 +344,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                     item.updated = now();
                     vault.add(item).map_err(|e| e.to_string())?;
                     vault.save(&path).map_err(|e| e.to_string())?;
+                    drop(held);
                     push_change(&path, name);
                     println!("{name}: {}", if *gen { "generated and sealed" } else { "saved" });
                 }

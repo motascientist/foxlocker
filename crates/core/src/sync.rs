@@ -188,16 +188,33 @@ pub fn pull_joining(vault: &Path, join: Join) -> Result<(), String> {
         .collect();
     files.sort();
     files.dedup();
-    let mut joined: Vec<(String, String)> = Vec::new();
+    // Each: the file, what is committed here (if anything), the text to keep.
+    let mut joined: Vec<(String, Option<String>, String)> = Vec::new();
     for file in files {
         match (at(&ours, &file), at(&theirs, &file)) {
             (Some(o), Some(t)) if o != t => {
                 let b = start.as_deref().and_then(|commit| at(commit, &file));
-                joined.push((file, join(b.as_deref(), &o, &t)?));
+                let kept = join(b.as_deref(), &o, &t)?;
+                joined.push((file, Some(o), kept));
             }
             // A vault that exists only there comes as it is.
-            (None, Some(t)) => joined.push((file, t)),
+            (None, Some(t)) => joined.push((file, None, t)),
             _ => {}
+        }
+    }
+
+    // From here to the commit nobody else writes these files. The joined
+    // text was worked out from what is committed: if a file changed since,
+    // writing it now would undo that change, so the join is left for the
+    // next sync, which will see it.
+    let plain = |text: &str| text.replace('\r', "");
+    let mut held = Vec::new();
+    for (file, committed, _) in &joined {
+        let path = dir.join(file);
+        held.push(crate::lock::hold(&path).map_err(|e| e.to_string())?);
+        let on_disk = std::fs::read_to_string(&path).ok();
+        if on_disk.as_deref().map(plain) != committed.as_deref().map(plain) {
+            return Err("changed".into());
         }
     }
 
@@ -207,7 +224,7 @@ pub fn pull_joining(vault: &Path, join: Join) -> Result<(), String> {
         return merged.map(|_| ());
     }
     let finish = || -> Result<(), String> {
-        for (file, text) in &joined {
+        for (file, _, text) in &joined {
             std::fs::write(dir.join(file), text).map_err(|e| e.to_string())?;
             run(&dir, &["add", "--", &format!("./{file}")])?;
         }
@@ -216,9 +233,11 @@ pub fn pull_joining(vault: &Path, join: Join) -> Result<(), String> {
         }
         run(&dir, &["commit", "--quiet", "-m", "join changes made on two devices"]).map(|_| ())
     };
-    finish().inspect_err(|_| {
+    let done = finish().inspect_err(|_| {
         let _ = run(&dir, &["merge", "--abort"]);
-    })
+    });
+    drop(held);
+    done
 }
 
 /// Commit (if needed), pull with `join`, push.

@@ -773,7 +773,7 @@ async function saveItem() {
   try {
     await invoke('save_item', { form });
   } catch (e) {
-    return err(e === 'duplicate' ? t('duplicate') : e === 'invalid_name' ? t('invalidName') : String(e));
+    return err(e === 'duplicate' ? t('duplicate') : e === 'invalid_name' ? t('invalidName') : e === 'changed_outside' ? t('changedOutside') : String(e));
   }
   closeSheet();
   S.revealed = null;
@@ -1073,7 +1073,7 @@ document.addEventListener('submit', async (ev) => {
       try {
         await invoke('folder_change', { from: creating ? '' : S.group, to: name });
         S.group = name;
-      } catch (e) { toast(e === 'exists' ? t('folderExists') : String(e), { seconds: 4 }); }
+      } catch (e) { toast(e === 'exists' ? t('folderExists') : e === 'changed_outside' ? t('changedOutside') : String(e), { seconds: 4 }); }
     }
     return refresh();
   }

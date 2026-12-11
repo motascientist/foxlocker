@@ -11,6 +11,7 @@
 
 pub mod config;
 pub mod ipc;
+pub mod lock;
 pub mod seal;
 pub mod sync;
 
@@ -714,11 +715,11 @@ impl Vault {
     }
 
     /// Writes through a temporary file so a crash or a sync client never
-    /// sees a half-written vault.
+    /// sees a half-written vault. Whoever read the file to change it holds
+    /// it (`lock::hold`) from before the read until after this.
     pub fn save(&self, path: &Path) -> Result<()> {
         let tmp = path.with_extension("fox-tmp");
-        std::fs::write(&tmp, self.serialize())?;
-        std::fs::rename(&tmp, path)?;
+        lock::write_whole(path, &tmp, self.serialize().as_bytes())?;
         if !self.embed_key && self.has_key() {
             config::save_device_key(&self.recipient, &self.identity_wrapped)?;
         }
