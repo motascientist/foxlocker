@@ -88,6 +88,11 @@ fn item_seal(key: &SealKey, item: &Item) -> Vec<u8> {
             sealer.put(text);
         }
     }
+    // Added after the first format: an entry never checked seals as it always did.
+    if !item.checked.is_empty() {
+        sealer.put("checked");
+        sealer.put(&item.checked);
+    }
     sealer.finish()
 }
 
@@ -101,6 +106,7 @@ fn same_content(a: &Item, b: &Item) -> bool {
         && a.note == b.note
         && a.kind == b.kind
         && a.expires == b.expires
+        && a.checked == b.checked
         && a.updated == b.updated
         && a.value == b.value
 }

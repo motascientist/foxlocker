@@ -4,6 +4,7 @@ const MOCK = (() => {
   const ago = (min) => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
   const KINDS = { DNS_API_TOKEN: 'token', REGISTRY_TOKEN: 'token', PAYMENTS_SECRET_KEY: 'token', PAYMENTS_WEBHOOK_SECRET: 'token', RECOVERY_CODES: 'note' };
   const EXPIRES = { DNS_API_TOKEN: new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10), REGISTRY_TOKEN: '2027-06-30' };
+  const CHECKED = { CLOUD_CONSOLE: ['2fa', 60 * 24 * 3], DESIGN_SUITE: ['ok', 60 * 24 * 12], SUPPORT_DESK: ['bad', 60 * 5], WORK_MAIL: ['ok', 60 * 24 * 40] };
   let items = [
     ['Mail', 'MAIL_WORK', 'Work mail', 'ana@northwind.example', 'https://mail.northwind.example', 'q7#Vd2mK!xP9s-Lw4nTz', 60 * 24 * 3, ''],
     ['Mail', 'MAIL_PERSONAL', 'Personal mail', 'ana.ribeiro@postbox.example', 'https://mail.google.com', 'Rk8=hB3v?Yw6nQ2e*Jt5', 60 * 24 * 40, 'Recovery codes are in the fireproof box.'],
@@ -21,7 +22,7 @@ const MOCK = (() => {
     ['Infrastructure', 'ANALYTICS_WAREHOUSE_READONLY_SERVICE_USER', 'ANALYTICS_WAREHOUSE_READONLY_SERVICE_USER', '', '', 'svc_readonly_7', 60 * 2, ''],
     ['', 'WIFI_OFFICE', 'Office Wi-Fi', 'Northwind-5G', '', 'copper-lantern-orbit-42', 60 * 24 * 120, ''],
       ['', 'RECOVERY_CODES', 'Cloud console — recovery codes', '', '', '4821 9930\n7716 0254\n3390 1187\n\nPrinted copy in the fireproof box.', 60 * 24 * 9, ''],
-  ].map(([group, name, title, user, url, value, min, note, sealed = true]) => ({ group, name, title, user, url, value, updated: ago(min), note, sealed, kind: KINDS[name] || '', expires: EXPIRES[name] || '' }));
+  ].map(([group, name, title, user, url, value, min, note, sealed = true]) => ({ group, name, title, user, url, value, updated: ago(min), note, sealed, kind: KINDS[name] || '', expires: EXPIRES[name] || '', checked: CHECKED[name] ? `${CHECKED[name][0]} ${ago(CHECKED[name][1])}` : '' }));
 
   let stage = new URLSearchParams(location.search).get('stage') || 'locked';
   const config = { lang: new URLSearchParams(location.search).get('lang') || '', theme: new URLSearchParams(location.search).get('theme') || 'system', autolock_minutes: 5, clipboard_seconds: 30, unlock_fx: 'full', agent_access: true, agent_allowed: ['x'], vault_path: 'D:\\Drive\\vault.fox.env' };
@@ -46,6 +47,8 @@ const MOCK = (() => {
       { title: 'Power company', user: '10293847', host: 'power.example', folder: '', exists: false, decided: true, repeats: 0, candidates: [{ date: '', length: 11 }] },
       { title: 'Library', user: 'ana.r', host: 'library.example', folder: '', exists: false, decided: true, repeats: 0, candidates: [{ date: '', length: 8 }] },
     ] }),
+    verify_item: () => 'ok',
+    mark_checked: () => {},
     import_pending: () => null,
     import_cancel: () => {},
     import_apply: () => ({ added: 4, left_out: 2, file_deleted: true, file_kept: false }),

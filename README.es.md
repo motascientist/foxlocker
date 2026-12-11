@@ -109,6 +109,18 @@ El archivo exportado guarda tus contraseñas en texto sin cifrar. FoxLocker lo b
 
 Con un agente de IA, el agente ejecuta `fox import <archivo> --from chrome` (o `bitwarden`). La misma lista se abre en FoxLocker para que la confirmes, y el agente solo conoce los nombres de lo que entró.
 
+## Encuentra los inicios de sesión que ya no funcionan
+
+Una caja fuerte que se llena durante años acumula contraseñas que se cambiaron en otro sitio. Cada inicio de sesión muestra si fue comprobado: **Works**, **Does not work** o **Never checked**.
+
+- **Inicia sesión como siempre**, luego abre la entrada y haz clic en **It worked** o **It does not work**.
+- **O haz clic en Test on the site.** FoxLocker indica a qué sitio se va a conectar e intenta iniciar sesión una vez. Solo funciona con los sitios cuyo inicio de sesión FoxLocker conoce (hoy: n8n y los sitios con autenticación HTTP Basic). Para cualquier otro sitio lo dice y no envía nada.
+- **Usa el filtro que está sobre la lista** para ver solo los inicios de sesión nunca comprobados, los que no funcionan o los **repetidos**: dos entradas para el mismo sitio y el mismo usuario, de las que una suele estar obsoleta.
+
+![Encuentra los inicios de sesión que ya no funcionan](docs/en/checked.png)
+
+Cambiar la contraseña o el usuario de una entrada borra su marca. Con un agente de IA: `fox verify NOMBRE` te pregunta en la ventana y le dice al agente solo el resultado.
+
 ## Guarda una copia en un lugar seguro
 
 Tu bóveda es un archivo. Si el equipo deja de funcionar y no hay copia de ese archivo, las contraseñas se pierden. Elige una de estas opciones:
@@ -175,7 +187,7 @@ FoxLocker tiene que estar abierto y desbloqueado. Los comandos que el agente pue
 Cada contraseña se cifra en tu equipo antes de guardarse, y la clave que abre el archivo nunca se guarda dentro del archivo. El código es público, así que cualquiera puede comprobarlo. Todavía no lo ha revisado una empresa de seguridad independiente. Los detalles están en [SECURITY.md](SECURITY.md) (en inglés).
 
 **¿Necesita internet?**
-No. FoxLocker no se conecta a nada, salvo que actives la copia en GitHub.
+No. FoxLocker solo se conecta cuando tú lo pides: para la copia en GitHub, y cuando haces clic en **Test on the site**, que habla solo con ese sitio.
 
 **¿Escribe las contraseñas en el navegador por mí?**
 No. Copias la contraseña en FoxLocker y la pegas en el sitio web.

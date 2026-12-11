@@ -7,6 +7,7 @@
 mod github;
 mod importer;
 mod pipe;
+mod verify;
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -826,6 +827,8 @@ fn save_item(app: AppHandle, state: State<Shared>, form: ItemForm) -> Result<(),
     item.name = form.name;
     item.title = form.title.trim().to_string();
     item.group = form.group.trim().to_string();
+    // Another username or another site is another login than the one that was tried.
+    let moved = item.user != form.user.trim() || item.url != form.url.trim();
     item.user = form.user.trim().to_string();
     item.url = form.url.trim().to_string();
     item.note = if form.secret { String::new() } else { note.to_string() };
@@ -836,6 +839,10 @@ fn save_item(app: AppHandle, state: State<Shared>, form: ItemForm) -> Result<(),
     item.expires = form.expires.trim().to_string();
     if let Some(v) = sealed {
         item.value = v;
+    }
+    // A password that was typed again is not the one that was tried.
+    if touched || moved {
+        item.checked.clear();
     }
     if touched || item.updated.is_empty() {
         item.updated = foxlocker_core::now();
@@ -1234,6 +1241,8 @@ fn main() {
             importer::import_apply,
             importer::import_undoable,
             importer::import_undo,
+            verify::verify_item,
+            verify::mark_checked,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FoxLocker");

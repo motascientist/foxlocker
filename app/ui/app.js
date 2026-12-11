@@ -358,9 +358,10 @@ async function showApprovals() {
   const button = (decision, label, primary) => `<button class="btn${primary ? ' primary' : ''}" data-act="approve" data-id="${a.id}" data-decision="${decision}">${label}</button>`;
   if (a.kind !== 'run') {
     // The fox command wants to change the vault itself. Asked every time.
-    const body = { create: 'changeCreate', replace: 'changeReplace', remove: 'changeRemove' }[a.kind];
-    $root.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog" aria-label="${t('changeTitle')}">
-      <h3>${icon('terminal', 18)} ${t('changeTitle')}</h3>
+    const body = { create: 'changeCreate', replace: 'changeReplace', remove: 'changeRemove', verify: 'verifyBody' }[a.kind];
+    const title = a.kind === 'verify' ? t('verifyTitle') : t('changeTitle');
+    $root.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog" aria-label="${title}">
+      <h3>${icon('terminal', 18)} ${title}</h3>
       <div class="cmd">${esc(a.command)}</div>
       <p>${t(body)}</p>
       <div class="names">${names}</div>
@@ -543,13 +544,64 @@ function renderRail() {
 function visibleItems() {
   const q = fold(S.query.trim());
   return S.items
-    .filter((i) => (S.group === '*' || i.group === S.group) && (S.kind === '*' || kindOf(i) === S.kind) && (!q || fold([i.title, i.name, i.user, i.url, i.group].join(' ')).includes(q)))
+    .filter((i) => (S.group === '*' || i.group === S.group) && (S.kind === '*' || (S.kind === 'bad' ? checkState(i) === 'bad' : S.kind === 'unchecked' ? isLogin(i) && !i.checked : S.kind === 'twins' ? twinsOf(i).length > 0 : kindOf(i) === S.kind)) && (!q || fold([i.title, i.name, i.user, i.url, i.group].join(' ')).includes(q)))
     .sort((a, b) => (S.group === '*' && !q ? (a.group === '') - (b.group === '') || a.group.localeCompare(b.group) : 0) || (a.title || a.name).localeCompare(b.title || b.name));
 }
 
 // The type filter sits with the list and starts on "all".
+const isLogin = (i) => kindOf(i) === 'login' && i.sealed;
+const checkState = (i) => (i.checked || '').split(' ')[0];
+
+// Two logins for the same site and username: one of them is probably stale.
+// The passwords are not compared; the window does not have them.
+const siteOf = (url) => (url || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].split('@').pop().split(':')[0].replace(/^www\./, '');
+let twinCache = { items: null, map: null };
+function twinsOf(i) {
+  if (twinCache.items !== S.items) {
+    const map = new Map();
+    for (const item of S.items) {
+      const site = isLogin(item) ? siteOf(item.url) : '';
+      if (!site) continue;
+      const place = `${site}|${(item.user || '').trim().toLowerCase()}`;
+      map.set(place, [...(map.get(place) || []), item]);
+    }
+    twinCache = { items: S.items, map };
+  }
+  const site = isLogin(i) ? siteOf(i.url) : '';
+  if (!site) return [];
+  return (twinCache.map.get(`${site}|${(i.user || '').trim().toLowerCase()}`) || []).filter((other) => other.name !== i.name);
+}
+function twinBlock(i) {
+  const twins = twinsOf(i);
+  if (!twins.length) return '';
+  return `<div class="checkrow twin"><span class="state">${icon('copy', 15)} ${t('twinNote', twins.length)}</span>
+    <span class="acts">${twins.slice(0, 4).map((o) => `<button class="btn" data-act="select" data-name="${o.name}">${esc(o.title || o.name)}</button>`).join('')}</span></div>`;
+}
+
+// Whether the login was tried on its site, and the ways to find out.
+function checkBlock(i) {
+  if (!isLogin(i)) return '';
+  if (S.checking === i.name) {
+    const site = i.url.replace(/^[a-z]+:\/\//i, '').split(/[/?#]/)[0];
+    return `<div class="checkrow ask"><span class="state">${esc(t('checkAsk', site))}</span>
+      <span class="acts"><button class="btn" data-act="checkCancel">${t('cancel')}</button><button class="btn primary" data-act="checkGo">${t('checkGo')}</button></span></div>`;
+  }
+  const [state, when] = (i.checked || '').split(' ');
+  const label = { ok: 'checkOk', '2fa': 'check2fa', bad: 'checkBad' }[state];
+  return `<div class="checkrow ${state || 'never'}"><span class="state">${icon(state === 'bad' ? 'x' : state ? 'check' : 'help', 15)} ${label ? esc(t(label, ago(when))) : t('checkNever')}</span>
+    <span class="acts">${i.url ? `<button class="btn" data-act="checkAsk">${t('checkTest')}</button>` : ''}<button class="btn" data-act="markChecked" data-result="ok">${t('checkWorked')}</button><button class="btn" data-act="markChecked" data-result="bad">${t('checkFailed')}</button></span></div>`;
+}
+
 function kindFilter() {
   const present = ['login', 'token', 'note'].filter((k) => S.items.some((i) => kindOf(i) === k));
+  const logins = S.items.some(isLogin);
+  if (logins) {
+    const has = { bad: (i) => checkState(i) === 'bad', unchecked: (i) => isLogin(i) && !i.checked, twins: (i) => twinsOf(i).length > 0 };
+    const extra = [['unchecked', t('filterUnchecked')], ['bad', t('filterBad')], ['twins', t('filterTwins')]].filter(([k]) => S.kind === k || S.items.some(has[k]));
+    const options = [...(present.length > 1 ? present.map((k) => [k, t('kindsPlural')[k]]) : []), ...extra];
+    if (!options.length) return '';
+    return `<select class="input kindsel" data-in="kindfilter" aria-label="${t('kind')}"><option value="*">${t('allKinds')}</option>${options.map(([k, label]) => `<option value="${k}" ${S.kind === k ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+  }
   if (present.length < 2 && S.kind === '*') return '';
   return `<select class="input kindsel" data-in="kindfilter" aria-label="${t('kind')}"><option value="*">${t('allKinds')}</option>${present.map((k) => `<option value="${k}" ${S.kind === k ? 'selected' : ''}>${t('kindsPlural')[k]}</option>`).join('')}</select>`;
 }
@@ -581,7 +633,7 @@ function renderList() {
       last = i.group;
     }
     html += `<button class="row" data-act="select" data-name="${i.name}" aria-selected="${S.selected === i.name}">
-      ${avatar(i)}<span class="txt"><div class="t">${esc(i.title || i.name)}</div><div class="s">${esc(kindOf(i) === 'note' ? t('kinds').note : i.user || i.name)}</div></span>
+      ${avatar(i)}<span class="txt"><div class="t">${checkState(i) === 'bad' ? `<i class="baddot" title="${t('checkBadShort')}"></i>` : ''}${esc(i.title || i.name)}</div><div class="s">${esc(kindOf(i) === 'note' ? t('kinds').note : i.user || i.name)}</div></span>
     </button>`;
   }
   $list.innerHTML = html;
@@ -631,6 +683,8 @@ function renderDetail() {
       </div>
     </div>
     <div class="card">${rows}</div>
+    ${checkBlock(i)}
+    ${twinBlock(i)}
     <div class="dfoot">${i.updated ? `${t('updated')} ${ago(i.updated)}` : ''}</div>
   </div>`;
   if (!i.sealed && shown === null) reveal(i.name);
@@ -1110,6 +1164,29 @@ const ACT = {
       const err = document.getElementById('imppickerr');
       if (err) err.textContent = t('importErr')[e] || String(e);
     }
+  },
+  checkAsk() { S.checking = S.selected; renderDetail(); },
+  checkCancel() { S.checking = null; renderDetail(); },
+  async checkGo(el) {
+    const name = S.selected;
+    el.disabled = true;
+    el.textContent = t('checkRunning');
+    let said;
+    try {
+      said = t('checkResult')[await invoke('verify_item', { name })];
+    } catch (e) {
+      said = t('checkResult')[e] || String(e);
+    }
+    S.checking = null;
+    await refresh();
+    toast(said, { seconds: 7 });
+  },
+  async markChecked(el) {
+    const item = S.items.find((i) => i.name === S.selected);
+    // Pressing the mark it already has takes the mark away.
+    const result = checkState(item) === el.dataset.result ? '' : el.dataset.result;
+    await invoke('mark_checked', { name: S.selected, result });
+    await refresh();
   },
   async importOnePassword(el) {
     const err = document.getElementById('imppickerr');

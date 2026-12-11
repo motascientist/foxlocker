@@ -91,6 +91,17 @@ Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_P
 - What the Rust side holds only for a moment is overwritten when it is done with it: the passphrase and the recovery words as typed, a value or a note opened to be copied, sealed again or handed to a program, a generated value, and the app's copy of what a program received. This shortens how long a secret can be found in a memory dump or a crash report. It does not reach the copies other code makes: the window (a passphrase typed, a value shown), the channel between the window and the Rust side, the clipboard, the encryption library's own working memory, and the environment of a program that was started.
 - Malware running as the user while the vault is unlocked can read it. No password manager changes this.
 
+## Testing a login on its site
+
+This is the one place where the app sends a secret over the network.
+
+- It happens only when the person asks: **Test on the site** in the window, or `fox verify` allowed in the window. The window names the site first.
+- The username and password go to the site written in the entry, and nowhere else: over TLS with certificate verification (plain http only for `localhost`), with redirects refused, one attempt per request. No third party is involved.
+- It is done only for services whose sign-in is known to the app: n8n (recognised by its public settings, then its own sign-in address) and sites that ask for HTTP Basic authentication. For any other site the app answers that it cannot test and sends no secret.
+- An entry whose site was changed by someone who can modify the vault file would send the password to that site. Such a change is shown for review before the vault can be used, like any change made without the key.
+- A refused test counts as a failed sign-in on the account. The app does not repeat it.
+- The result is written in the entry (`checked`), under the entry's seal. `fox verify` returns the result, never the value.
+
 ## Importing from another app
 
 - The export of a browser or of Bitwarden is a file with every password in clear. It is the weakest moment of moving to any password manager: until it is deleted, anything that can read the person's files can read it.

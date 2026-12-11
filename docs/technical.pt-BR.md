@@ -12,7 +12,7 @@ Como o FoxLocker é feito, para quem quer conferir, automatizar ou compilar. Par
 - **24 palavras de recuperação.** A chave escrita como frase BIP-39. Pedidas uma vez em cada computador novo, e se a frase-mestra for esquecida.
 - **Estrutura legível.** Nomes, títulos, usuários e pastas são texto puro. Uma pessoa ou um agente revisa um diff ou reorganiza o arquivo sem destrancar nada.
 - **Usar sem ler.** `fox run --only NOME -- <comando>` entrega valores a um programa, depois que você permite na janela. O comando não tem como imprimir um segredo.
-- **Sem servidor, sem conta.** Sem sincronização, o aplicativo não faz conexão nenhuma. Com ela, o único tráfego é o `git` para o seu repositório.
+- **Sem servidor, sem conta.** O aplicativo só se conecta quando você pede: com a sincronização ligada, `git` para o seu próprio repositório; e quando você testa um login, uma tentativa de entrar no site daquele login.
 
 ## Sincronização com o GitHub
 
@@ -42,6 +42,7 @@ fox rm API_KEY                  apaga um item, depois que a pessoa permite no ap
 fox set API_KEY                 abre o aplicativo para uma pessoa digitar o valor
 fox import .env --group API     cifra cada NOME=VALOR de um arquivo dotenv
 fox import senhas.csv --from chrome   traz a exportação de um navegador ou do Bitwarden; o aplicativo lê e a pessoa confirma
+fox verify EMAIL                tenta o login uma vez no site do item, depois que a pessoa permite; mostra o resultado
 fox import --from 1password [--item NOME]   busca os logins no 1Password pelo programa op dele; sem arquivo
 fox check API_KEY               preenchido? tamanho e data
 fox status                      aplicativo aberto, destrancado, acesso do agente

@@ -109,6 +109,18 @@ Die exportierte Datei enthält Ihre Passwörter im Klartext. FoxLocker löscht s
 
 Mit einem KI-Agenten führt der Agent `fox import <Datei> --from chrome` (oder `bitwarden`) aus. Dieselbe Liste öffnet sich in FoxLocker zur Bestätigung durch Sie, und der Agent erfährt nur die Namen dessen, was aufgenommen wurde.
 
+## Finden Sie die Logins, die nicht mehr funktionieren
+
+Ein Tresor, der sich über Jahre füllt, sammelt Passwörter, die anderswo geändert wurden. Jeder Login zeigt, ob er geprüft wurde: **Works**, **Does not work** oder **Never checked**.
+
+- **Melden Sie sich wie gewohnt an**, öffnen Sie dann den Eintrag und klicken Sie auf **It worked** oder **It does not work**.
+- **Oder klicken Sie auf Test on the site.** FoxLocker nennt die Website, mit der es sich verbindet, und versucht genau eine Anmeldung. Das funktioniert nur bei Websites, deren Anmeldung FoxLocker kennt (heute: n8n und Websites mit HTTP-Basic-Authentifizierung). Bei jeder anderen Website sagt es das und sendet nichts.
+- **Nutzen Sie den Filter über der Liste**, um nur die nie geprüften Logins zu sehen, die nicht funktionierenden oder die **doppelten**: zwei Einträge für dieselbe Website und denselben Benutzernamen, von denen einer meist veraltet ist.
+
+![Finden Sie die Logins, die nicht mehr funktionieren](docs/en/checked.png)
+
+Wird das Passwort oder der Benutzername eines Eintrags geändert, verschwindet seine Markierung. Mit einem KI-Agenten: `fox verify NAME` fragt Sie im Fenster und nennt dem Agenten nur das Ergebnis.
+
 ## Eine Kopie an einem sicheren Ort aufbewahren
 
 Ihr Tresor ist eine einzige Datei. Geht der Computer kaputt und es gibt keine Kopie dieser Datei, sind die Passwörter verloren. Wählen Sie einen dieser Wege:
@@ -175,7 +187,7 @@ FoxLocker muss geöffnet und entsperrt sein. Die Befehle, die der Agent benutzen
 Jedes Passwort wird auf Ihrem Computer verschlüsselt, bevor es gespeichert wird, und der Schlüssel, der die Datei öffnet, liegt nie in der Datei selbst. Der Code ist öffentlich, jeder kann ihn prüfen. Eine unabhängige Sicherheitsfirma hat ihn noch nicht geprüft. Die Einzelheiten stehen in [SECURITY.md](SECURITY.md) (auf Englisch).
 
 **Braucht es Internet?**
-Nein. FoxLocker verbindet sich mit nichts, außer Sie schalten die Kopie auf GitHub ein.
+Nein. FoxLocker verbindet sich nur, wenn Sie es verlangen: für die GitHub-Kopie und wenn Sie auf **Test on the site** klicken; dann spricht es nur mit dieser einen Website.
 
 **Trägt es Passwörter für mich im Browser ein?**
 Nein. Sie kopieren das Passwort in FoxLocker und fügen es auf der Website ein.

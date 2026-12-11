@@ -53,6 +53,9 @@ pub enum Request {
     /// login. The app runs the tool: no value passes through the caller.
     /// Answered with `Imported`.
     ImportOnePassword { item: Option<String> },
+    /// Try the login of an entry on its own site, once, after the person
+    /// allows it. Answered with `Verified`: the result, never the value.
+    Verify { name: String },
 }
 
 /// The value of an entry made by `fox set`. A generated one is made in the
@@ -95,6 +98,8 @@ pub enum Response {
     /// What an `ImportFile` did: the names of the new entries, how many lines
     /// were left out, and whether the export was deleted afterwards.
     Imported { added: Vec<String>, left_out: usize, file_deleted: bool },
+    /// `outcome`: ok | second_factor | wrong | unsupported | unreachable | no_site
+    Verified { outcome: String },
     /// `code`: locked | agent_off | review | not_found | denied | error
     Refused { code: String, message: String },
 }

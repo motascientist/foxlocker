@@ -55,6 +55,14 @@ The person exports the file from the other app and tells you where it is. Do not
 
 Entries the vault already has for the same site and username are left alone. If the person cancels, stop and say so.
 
+## Check whether a login still works
+
+```
+fox verify NAME
+```
+
+The app asks the person, then tries to sign in once on the site written in the entry and marks the entry. You are told the result: accepted, refused, accepted with a second factor asked, or that the site cannot be tested. Exit code 0 means it works, 1 means the site refused it, 2 means nothing was learned. Do not repeat a refused test: each one is a failed sign-in on that account. Do not try a password yourself with another tool.
+
 ## Do not
 
 - Do not read a password export yourself to "check" it. `fox import --from` is the only thing that touches it.

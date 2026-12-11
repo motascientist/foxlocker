@@ -107,6 +107,18 @@ The exported file holds your passwords in clear text. FoxLocker deletes it when 
 
 With an AI agent, the agent runs `fox import <file> --from chrome` (or `bitwarden`). The same list opens in FoxLocker for you to confirm, and the agent learns only the names of what entered.
 
+## Find the logins that no longer work
+
+A vault filled over the years collects passwords that were changed somewhere else. Each login shows whether it was checked: **Works**, **Does not work** or **Never checked**.
+
+- **Sign in as usual**, then open the entry and click **It worked** or **It does not work**.
+- **Or click Test on the site.** FoxLocker says which site it will connect to and tries to sign in once. This works only for sites whose sign-in FoxLocker knows (today: n8n, and sites behind HTTP Basic authentication). For any other site it says so and sends nothing.
+- **Use the filter above the list** to see only the logins never checked, the ones that do not work, or the **repeated** ones: two entries for the same site and username, of which one is usually stale.
+
+![Find the logins that no longer work](docs/en/checked.png)
+
+Changing the password or the username of an entry clears its mark. With an AI agent: `fox verify NAME` asks you in the window and tells the agent only the result.
+
 ## Keep a copy somewhere safe
 
 Your vault is one file. If the computer breaks and there is no copy of that file, the passwords are gone. Choose one of these:
@@ -173,7 +185,7 @@ FoxLocker has to be open and unlocked. The commands the agent can use are in the
 Each password is encrypted on your computer before it is saved, and the key that opens the file is never stored inside the file. The code is public, so anyone can check it. It has not yet been reviewed by an independent security company. The details are in [SECURITY.md](SECURITY.md).
 
 **Does it need the internet?**
-No. FoxLocker connects to nothing, unless you turn on the GitHub copy.
+No. FoxLocker connects only when you ask for it: for the GitHub copy, and when you click **Test on the site**, which talks to that one site.
 
 **Does it type passwords into the browser for me?**
 No. You copy the password in FoxLocker and paste it on the website.

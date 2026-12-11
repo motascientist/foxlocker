@@ -12,7 +12,7 @@ How FoxLocker is built, for people who want to check it, script it or compile it
 - **24 recovery words.** The key written as a BIP-39 phrase. Asked once on every new computer, and if the passphrase is forgotten.
 - **Readable structure.** Entry names, titles, usernames and folders are plain text. A person or an agent can review a diff or reorganise the file without unlocking anything.
 - **Use without reading.** `fox run --only NAME -- <command>` hands values to a program, after you allow it in the window. The command cannot print a secret.
-- **No server, no account.** Without sync the app makes no connections. With sync, the only traffic is `git` to your own repository.
+- **No server, no account.** The app connects only when asked: with sync on, `git` to your own repository; and when you test a login, one sign-in attempt on that login's own site.
 
 ## GitHub sync
 
@@ -44,6 +44,7 @@ fox import .env --group API     seal every KEY=VALUE of a dotenv file
 fox import passwords.csv --from chrome   bring in a browser or Bitwarden export; the app reads it and the person confirms
 fox import --from 1password [--item NAME]   fetch logins from 1Password through its op tool; no file
 fox check API_KEY               filled? length and date
+fox verify MAIL                 try the login once on its own site, after the person allows it; prints the result
 fox status                      app running, unlocked, agent access on
 ```
 

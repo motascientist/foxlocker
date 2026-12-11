@@ -109,6 +109,18 @@ Le fichier exporté contient vos mots de passe en clair. FoxLocker le supprime �
 
 Avec un agent IA, l’agent lance `fox import <fichier> --from chrome` (ou `bitwarden`). La même liste s’ouvre dans FoxLocker pour que vous la confirmiez, et l’agent n’apprend que les noms de ce qui est entré.
 
+## Repérez les identifiants qui ne fonctionnent plus
+
+Un coffre rempli au fil des années accumule des mots de passe qui ont été changés ailleurs. Chaque identifiant indique s’il a été vérifié : **Works**, **Does not work** ou **Never checked**.
+
+- **Connectez-vous comme d’habitude**, puis ouvrez l’entrée et cliquez sur **It worked** ou **It does not work**.
+- **Ou cliquez sur Test on the site.** FoxLocker indique à quel site il va se connecter et tente une seule connexion. Cela ne fonctionne que pour les sites dont FoxLocker connaît la connexion (aujourd’hui : n8n et les sites protégés par l’authentification HTTP Basic). Pour tout autre site, il le dit et n’envoie rien.
+- **Utilisez le filtre au-dessus de la liste** pour ne voir que les identifiants jamais vérifiés, ceux qui ne fonctionnent pas ou les **doublons** : deux entrées pour le même site et le même identifiant, dont l’une est en général périmée.
+
+![Repérez les identifiants qui ne fonctionnent plus](docs/en/checked.png)
+
+Changer le mot de passe ou l’identifiant d’une entrée efface sa marque. Avec un agent IA : `fox verify NOM` vous pose la question dans la fenêtre et ne donne à l’agent que le résultat.
+
 ## Gardez une copie en lieu sûr
 
 Votre coffre est un fichier. Si l’ordinateur tombe en panne et qu’il n’existe aucune copie de ce fichier, les mots de passe sont perdus. Choisissez l’une de ces solutions :
@@ -175,7 +187,7 @@ FoxLocker doit être ouvert et déverrouillé. Les commandes que l’agent peut 
 Chaque mot de passe est chiffré sur votre ordinateur avant d’être enregistré, et la clé qui ouvre le fichier n’est jamais stockée dans le fichier. Le code est public : chacun peut le vérifier. Il n’a pas encore été examiné par une société de sécurité indépendante. Les détails sont dans [SECURITY.md](SECURITY.md) (en anglais).
 
 **Faut-il une connexion internet ?**
-Non. FoxLocker ne se connecte à rien, sauf si vous activez la copie sur GitHub.
+Non. FoxLocker ne se connecte que lorsque vous le demandez : pour la copie GitHub, et lorsque vous cliquez sur **Test on the site**, qui ne s’adresse qu’à ce site.
 
 **Remplit-il les mots de passe dans le navigateur à ma place ?**
 Non. Vous copiez le mot de passe dans FoxLocker et vous le collez sur le site.

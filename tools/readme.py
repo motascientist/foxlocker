@@ -109,6 +109,18 @@ TEMPLATE = """# FoxLocker
 
 {i_agent}
 
+## {h_check}
+
+{c_intro}
+
+- {c1}
+- {c2}
+- {c3}
+
+![{h_check}](docs/{shots}/checked.png)
+
+{c_note}
+
 ## {h_backup}
 
 {b_intro}

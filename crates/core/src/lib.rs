@@ -153,6 +153,10 @@ pub struct Item {
     /// Optional expiry date of a token, `YYYY-MM-DD`.
     pub expires: String,
     pub updated: String,
+    /// Whether the login was tried and when: `ok <date>`, `2fa <date>` (the
+    /// password was accepted and a second factor asked) or `bad <date>`.
+    /// Empty: never checked, or the value changed since.
+    pub checked: String,
     /// Free comments kept above the entry.
     pub comments: Vec<String>,
     pub value: Value,
@@ -179,6 +183,8 @@ pub struct ItemInfo {
     pub kind: String,
     pub expires: String,
     pub updated: String,
+    #[serde(default)]
+    pub checked: String,
     pub sealed: bool,
 }
 
@@ -194,6 +200,7 @@ impl From<&Item> for ItemInfo {
             kind: i.kind.clone(),
             expires: i.expires.clone(),
             updated: i.updated.clone(),
+            checked: i.checked.clone(),
             sealed: i.is_sealed(),
         }
     }
@@ -609,6 +616,7 @@ impl Vault {
                         "kind" => pending.kind = v,
                         "expires" => pending.expires = v,
                         "updated" => pending.updated = v,
+                        "checked" => pending.checked = v,
                         "seal" => pending.seal = v,
                         _ => {}
                     }
@@ -699,6 +707,7 @@ impl Vault {
                     ("note", &i.note),
                     ("expires", &i.expires),
                     ("updated", &i.updated),
+                    ("checked", &i.checked),
                     ("seal", &i.seal),
                 ] {
                     if !v.is_empty() {
@@ -752,6 +761,7 @@ pub fn blank_item() -> Item {
         kind: String::new(),
         expires: String::new(),
         updated: String::new(),
+        checked: String::new(),
         comments: Vec::new(),
         value: Value::Plain(String::new()),
         seal: String::new(),

@@ -107,6 +107,18 @@ O arquivo exportado guarda suas senhas em texto aberto. O FoxLocker apaga esse a
 
 Com um agente de IA, o agente roda `fox import <arquivo> --from chrome` (ou `bitwarden`). A mesma lista abre no FoxLocker para você confirmar, e o agente fica sabendo só os nomes do que entrou.
 
+## Ache os logins que não funcionam mais
+
+Um cofre preenchido ao longo dos anos junta senhas que foram trocadas em outro lugar. Cada login mostra se foi conferido: **Funciona**, **Não funciona** ou **Nunca conferida**.
+
+- **Entre no site como sempre**, depois abra o item e clique em **Funcionou** ou **Não funciona**.
+- **Ou clique em Testar no site.** O FoxLocker diz em qual site vai conectar e tenta entrar uma vez. Isso só funciona nos sites cujo login o FoxLocker conhece (hoje: n8n e sites com autenticação HTTP Basic). Para qualquer outro site ele avisa e não envia nada.
+- **Use o filtro acima da lista** para ver só os logins nunca conferidos, os que não funcionam ou os **repetidos**: dois itens para o mesmo site e o mesmo usuário, dos quais um costuma estar velho.
+
+![Ache os logins que não funcionam mais](docs/pt/checked.png)
+
+Trocar a senha ou o usuário de um item apaga a marca dele. Com um agente de IA: `fox verify NOME` pergunta a você na janela e conta ao agente só o resultado.
+
 ## Guarde uma cópia em lugar seguro
 
 O seu cofre é um arquivo. Se o computador quebrar e não houver cópia desse arquivo, as senhas se perdem. Escolha um destes caminhos:
@@ -173,7 +185,7 @@ O FoxLocker precisa estar aberto e destrancado. Os comandos que o agente pode us
 Cada senha é criptografada no seu computador antes de ser gravada, e a chave que abre o arquivo nunca fica dentro do arquivo. O código é público, então qualquer pessoa pode conferir. Ele ainda não passou pela revisão de uma empresa de segurança independente. Os detalhes estão no [SECURITY.md](SECURITY.md) (em inglês).
 
 **Precisa de internet?**
-Não. O FoxLocker não se conecta a nada, a não ser que você ligue a cópia no GitHub.
+Não. O FoxLocker só se conecta quando você pede: para a cópia no GitHub, e quando você clica em **Testar no site**, que fala só com aquele site.
 
 **Ele digita a senha no navegador para mim?**
 Não. Você copia a senha no FoxLocker e cola no site.

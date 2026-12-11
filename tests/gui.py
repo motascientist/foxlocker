@@ -384,6 +384,110 @@ try:
         refused = subprocess.run([str(BIN / "fox.exe"), "import", str(junk), "--from", "chrome"], env=fox_env, capture_output=True, text=True, timeout=30)
         check("a file that is not a password export is refused with the reason", refused.returncode != 0 and "not a password export" in refused.stderr and page.locator("#sheet-root .implist").count() == 0, refused.stderr)
 
+        # Is a stored login still right? The app tries it once on the entry's own site. Two stand-in sites on this computer:
+        # one answers like n8n, the other asks for HTTP Basic authentication.
+        import base64, http.server, threading
+        tries = []
+        class Site(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+            def reply(self, status, body=b"{}", headers=()):
+                self.send_response(status)
+                for key, value in headers:
+                    self.send_header(key, value)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            def do_GET(self):
+                if self.server.kind == "flow":
+                    return self.reply(200, b'{"data":{"userManagement":{"authenticationMethod":"email"}}}') if self.path == "/rest/settings" else self.reply(200, b"<html></html>")
+                given = self.headers.get("Authorization")
+                if given is None:
+                    return self.reply(401, b"", [("WWW-Authenticate", 'Basic realm="x"')])
+                tries.append(("basic", given))
+                self.reply(200 if given == "Basic " + base64.b64encode(b"ana:basic-pass-1").decode() else 401, b"")
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
+                tries.append((body.get("emailOrLdapLoginId"), body.get("password")))
+                right = body.get("password") == "flow-pass-1"
+                if right and body.get("emailOrLdapLoginId") == "mfa@example.com":
+                    return self.reply(401, b'{"code":998,"message":"MFA Error"}')
+                self.reply(200 if right and body.get("emailOrLdapLoginId") == "ops@example.com" else 401, b'{"code":401}')
+        sites = {}
+        for kind in ("flow", "basic"):
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+            server.kind = kind
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            sites[kind] = f"http://127.0.0.1:{server.server_port}"
+        logins = tmp / "logins.csv"
+        logins.write_text("name,url,username,password,note\n"
+                          f"Flow right,{sites['flow']}/signin,ops@example.com,flow-pass-1,\n"
+                          f"Flow wrong,{sites['flow']},old@example.com,stale-pass-0,\n"
+                          f"Flow second factor,{sites['flow']},mfa@example.com,flow-pass-1,\n"
+                          f"Basic site,{sites['basic']}/private,ana,basic-pass-1,\n"
+                          "Somewhere else,https://plain.invalid,ana,whatever-1,\n", encoding="utf-8")
+        proc = fox_import(str(logins), "--from", "chrome")
+        page.wait_for_selector("#sheet-root .implist", timeout=15000)
+        page.click("[data-act=importApply]")
+        out, err = proc.communicate(timeout=40)
+        check("the logins to test are in", proc.returncode == 0 and "added (5)" in out, out + err)
+
+        def fox_verify(name, decision="once"):
+            proc = subprocess.Popen([str(BIN / "fox.exe"), "verify", name], env=fox_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            page.wait_for_selector("#approve-root .dialog", timeout=15000)
+            shown = page.inner_text("#approve-root .dialog")
+            page.click(f"#approve-root [data-decision={decision}]")
+            out, err = proc.communicate(timeout=60)
+            until(lambda: page.locator("#approve-root .dialog").count() == 0)
+            return proc.returncode, out + err, shown
+        code, said, shown = fox_verify("FLOW_RIGHT", "deny")
+        check("testing a login from the terminal is asked in the window, naming the site", "test a login" in shown and sites["flow"] in shown and "FLOW_RIGHT" in shown, shown)
+        check("denied, nothing is sent to the site", code != 0 and "denied" in said and tries == [], said + str(tries))
+        code, said, shown = fox_verify("FLOW_RIGHT")
+        check("a login the site accepts is said to work, after one try", code == 0 and "accepted the username and password" in said and tries == [("ops@example.com", "flow-pass-1")], said + str(len(tries)))
+        check("the command learns the result, not the password", "flow-pass" not in said)
+        check("and the entry says so, sealed like the rest", until(lambda: "#: checked = ok 20" in read_vault()) and page.locator("#review-root .dialog").count() == 0)
+        code, said, shown = fox_verify("FLOW_WRONG")
+        check("a login the site refuses is said not to work, after one try", code == 1 and "REFUSED" in said and len(tries) == 2 and "#: checked = bad 20" in read_vault(), said + str(len(tries)))
+        code, said, shown = fox_verify("FLOW_SECOND_FACTOR")
+        check("a right password on an account with a second factor is told apart", code == 0 and "second factor" in said and "#: checked = 2fa 20" in read_vault(), said)
+        code, said, shown = fox_verify("SOMEWHERE_ELSE")
+        check("a site that cannot be reached marks nothing", code == 2 and "did not give an answer" in said and read_vault().count("#: checked = ") == 3, said)
+
+        # The same test from the window, on a site behind HTTP Basic authentication.
+        before = len(tries)
+        page.click(".row[data-name=BASIC_SITE]")
+        page.wait_for_selector("#detail .checkrow")
+        check("an imported login starts as never checked", "Never checked" in page.inner_text("#detail .checkrow"))
+        page.click("[data-act=checkAsk]")
+        check("the window says where it will connect before trying", "127.0.0.1" in page.inner_text("#detail .checkrow") and len(tries) == before)
+        page.click("[data-act=checkGo]")
+        check("a site behind Basic authentication is tested by the protocol itself", until(lambda: "Works: checked" in page.inner_text("#detail .checkrow")) and len(tries) == before + 1, page.inner_text("#detail"))
+        page.click("#detail [data-act=markChecked][data-result=bad]")
+        check("the person can mark the result by hand", until(lambda: "Does not work" in page.inner_text("#detail .checkrow") and read_vault().count("#: checked = bad") == 2))
+        page.select_option("select[data-in=kindfilter]", "bad")
+        check("the logins that do not work can be listed on their own", until(lambda: sorted(r.get_attribute("data-name") for r in page.locator(".row").all()) == ["BASIC_SITE", "FLOW_WRONG"]))
+        page.select_option("select[data-in=kindfilter]", "*")
+        page.click(".row[data-name=BASIC_SITE]")
+        page.click("[data-act=edit]")
+        page.fill("#euser", "ana.new")
+        page.click("[data-act=saveItem]")
+        check("changing the username takes the mark away: it is another login", until(lambda: read_vault().count("#: checked = bad") == 1) and until(lambda: "Never checked" in page.inner_text("#detail .checkrow")))
+
+        # Two entries for the same site and username: one is probably stale, and the window says so.
+        page.click(".listhead [data-act=new]")
+        page.fill("#etitle", "Flow again")
+        page.fill("#euser", "OPS@example.com")
+        page.fill("#eurl", sites["flow"].replace("http://", "") + "/other-page")
+        page.fill("#evalue", "another-pass-2")
+        page.click("[data-act=saveItem]")
+        page.wait_for_selector(".row[data-name=FLOW_AGAIN]")
+        page.click(".row[data-name=FLOW_AGAIN]")
+        check("a login repeated for the same site and username is pointed out, with the way to the other", until(lambda: page.locator("#detail .checkrow.twin").count() == 1 and "Flow right" in page.inner_text("#detail .checkrow.twin")), page.inner_text("#detail"))
+        page.select_option("select[data-in=kindfilter]", "twins")
+        check("and the repeated ones can be listed on their own", until(lambda: sorted(r.get_attribute("data-name") for r in page.locator(".row").all()) == ["FLOW_AGAIN", "FLOW_RIGHT"]))
+        page.select_option("select[data-in=kindfilter]", "*")
+
         page.click("[data-act=settings]")
         page.click("[data-act=showRecoveryAsk]")
         page.fill("#pcur", PASS)

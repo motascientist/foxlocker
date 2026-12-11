@@ -69,6 +69,9 @@ enum Cmd {
         #[arg(long)]
         expires: Option<String>,
     },
+    /// Try the login of an entry on its own site, once, to learn whether the
+    /// stored username and password still work. Asked in the app window.
+    Verify { name: String },
     /// Seal every KEY=VALUE of a dotenv file into the vault (works locked)
     Import {
         /// The file to read. Not used with --from 1password
@@ -190,6 +193,27 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
         }
 
+        Cmd::Verify { name } => {
+            eprintln!("waiting for you to allow the test in the FoxLocker window...");
+            match ask(&Request::Verify { name: name.clone() })? {
+                Response::Verified { outcome } => {
+                    let said = match outcome.as_str() {
+                        "ok" => "the site accepted the username and password",
+                        "second_factor" => "the site accepted the password and asked for a second factor",
+                        "wrong" => "the site REFUSED the username and password",
+                        "unsupported" => "FoxLocker does not know how to try a login on this site; nothing was sent",
+                        "unreachable" => "the site did not give an answer that settles it",
+                        "no_site" => "the entry has no https site to try",
+                        other => other,
+                    };
+                    println!("{name}: {said}");
+                    if !matches!(outcome.as_str(), "ok" | "second_factor") {
+                        std::process::exit(if outcome == "wrong" { 1 } else { 2 });
+                    }
+                }
+                other => return Err(refusal(other)),
+            }
+        }
         Cmd::Import { from: Some(source), item, .. } if source.eq_ignore_ascii_case("1password") => {
             eprintln!("asking 1Password, then waiting for you to review the import in the FoxLocker window...");
             match ask(&Request::ImportOnePassword { item: item.clone() })? {

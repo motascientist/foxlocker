@@ -82,6 +82,10 @@ async fn serve_one<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S
             let response = import_file(path, keep_file, &mut read, &app, &shared).await;
             send(&mut write, &response).await;
         }
+        Ok(Request::Verify { name }) => {
+            let response = verify_entry(name, &mut read, &app, &shared).await;
+            send(&mut write, &response).await;
+        }
         Ok(Request::ImportOnePassword { item }) => {
             let response = import_onepassword(item, &mut read, &app, &shared).await;
             send(&mut write, &response).await;
@@ -323,6 +327,47 @@ async fn ask_person<R: AsyncBufRead + Unpin + Send>(mut approval: Approval, read
         Some(Ok(_)) => Err("the request was denied in the FoxLocker window"),
         Some(Err(_)) => Err("nobody answered the request in the FoxLocker window"),
         None => Err("the request was withdrawn"),
+    }
+}
+
+/// `fox verify`: tries the login of an entry on its own site, once, after the
+/// person allows it in the window. The caller learns the result.
+async fn verify_entry<R: AsyncBufRead + Unpin + Send>(name: String, read: &mut R, app: &AppHandle, shared: &Shared) -> Response {
+    let site = {
+        let inner = lock(shared);
+        if let Some(no) = gate(&inner) {
+            return no;
+        }
+        let Ok((vault, _)) = inner.unlocked() else { return refused("locked", "the vault is locked") };
+        match vault.get(&name) {
+            Ok(item) => crate::verify::origin(&item.url),
+            Err(_) => return refused("not_found", &format!("no entry named {name}")),
+        }
+    };
+    let Some(site) = site else {
+        return Response::Verified { outcome: "no_site".into() };
+    };
+    let approval = Approval {
+        kind: "verify".into(),
+        command: site.clone(),
+        program: String::new(),
+        cwd: String::new(),
+        names: vec![name.clone()],
+        env: Vec::new(),
+        key: String::new(),
+        reply: None,
+    };
+    let command = format!("verify {site}");
+    if let Err(why) = ask_person(approval, read, app, shared).await {
+        record(shared, app, &command, vec![name], false);
+        return refused("denied", why);
+    }
+    match crate::verify::run(shared, app, &name).await {
+        Ok(outcome) => {
+            record(shared, app, &command, vec![name], true);
+            Response::Verified { outcome: outcome.code().into() }
+        }
+        Err(code) => refused("error", &code),
     }
 }
 
@@ -571,6 +616,7 @@ fn apply(inner: &mut crate::Inner, request: Request) -> Result<(), String> {
             if let Some(v) = kind { item.kind = v }
             if let Some(v) = expires { item.expires = v }
             item.value = value;
+            item.checked.clear();
             item.updated = foxlocker_core::now();
         }
         Request::Remove { name } => {
@@ -594,6 +640,7 @@ fn apply(inner: &mut crate::Inner, request: Request) -> Result<(), String> {
                 }
                 let item = vault.get_mut(&name).map_err(text)?;
                 item.value = sealed;
+                item.checked.clear();
                 item.updated = foxlocker_core::now();
             }
             if !group.is_empty() {
@@ -693,7 +740,7 @@ fn answer(request: Request, app: &AppHandle, shared: &Shared) -> Response {
             vault: inner.path().map(|p| p.display().to_string()).unwrap_or_default(),
         },
 
-        Request::Run { .. } | Request::Set { .. } | Request::Remove { .. } | Request::Import { .. } | Request::ImportFile { .. } | Request::ImportOnePassword { .. } => refused("error", "handled elsewhere"),
+        Request::Run { .. } | Request::Set { .. } | Request::Remove { .. } | Request::Import { .. } | Request::ImportFile { .. } | Request::ImportOnePassword { .. } | Request::Verify { .. } => refused("error", "handled elsewhere"),
 
         Request::Check { name } => {
             if let Some(no) = gate(&inner) {
