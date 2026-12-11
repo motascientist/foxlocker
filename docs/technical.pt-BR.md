@@ -70,7 +70,7 @@ O [AGENTS.md](../AGENTS.md) traz instruções (em inglês) para colar no context
 DNS_API_TOKEN=sealed:YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IG1sa2VtNzY4eDI1NTE5…
 ```
 
-Os valores são textos cifrados age padrão (base64, sem preenchimento) com `{"n": nome, "v": valor}`. As linhas `seal` são o lacre: um HMAC-SHA-256 de cada item (nome, campos e valor) e, no cabeçalho, da lista de itens lacrados com um número de versão. A chave do lacre é derivada da chave privada, então só o aplicativo destrancado consegue produzi-lo. O que foi alterado, removido ou adicionado por fora aparece para revisão ao destrancar. As 24 palavras são a forma BIP-39 da identidade age de 32 bytes. Abrir o cofre com a ferramenta `age` de referência, sem este aplicativo, decorre disso, mas ainda não foi verificado.
+Os valores são textos cifrados age padrão (base64, sem preenchimento) com `{"n": nome, "v": valor}`. As linhas `seal` são o selo: um HMAC-SHA-256 de cada item (nome, campos e valor) e, no cabeçalho, da lista de itens selados com um número de versão. A chave do selo é derivada da chave privada, então só o aplicativo destrancado consegue produzi-lo. O que foi alterado, removido ou adicionado por fora aparece para revisão ao destrancar. As 24 palavras são a forma BIP-39 da identidade age de 32 bytes. Abrir o cofre com a ferramenta `age` de referência, sem este aplicativo, decorre disso, mas ainda não foi verificado.
 
 ## Segurança
 
