@@ -283,9 +283,22 @@ try:
         client.close()
         time.sleep(0.3)
         check(f"{request['op']} on an entry that exists changes nothing before the person answers", unchanged and vault.read_text() == before)
-    # Creating does not, while agent access is on.
-    code, out, err = fox("set", "CREATED_FREELY", "--generate")
-    check("creating an entry is not asked while agent access is on", code == 0 and "CREATED_FREELY=sealed:" in vault.read_text(), out + err)
+    # Creating waits too, even while agent access is on: what the app adds is sealed as the owner's.
+    client = Pipe()
+    client.send({"op": "set", "name": "CREATED_FREELY", "value": {"how": "generate", "length": 24, "symbols": True}})
+    time.sleep(0.8)
+    unchanged = vault.read_text() == before
+    client.close()
+    time.sleep(0.3)
+    check("creating an entry is asked too, while agent access is on", unchanged and "CREATED_FREELY" not in vault.read_text())
+    # The whole vault is never asked for in one request.
+    code, out, err = fox("run", "--", "python", "-c", "print(1)")
+    check("run without --only is refused by the command", code != 0 and "--only" in err, out + err)
+    client = Pipe()
+    client.send({"op": "run", "args": ["python", "-c", "print(1)"], "names": None, "cwd": str(tmp), "env": dict(os.environ)})
+    answer = client.receive()
+    client.close()
+    check("and by the app, for anything else on the pipe", answer.get("result") == "refused", str(answer))
 finally:
     app.kill()
     app.wait()

@@ -60,7 +60,7 @@ T = dict(
     a4="**When the agent needs a secret, FoxLocker shows a window** with the command it wants to run and the entries it asks for. Click **Allow once**. **Always allow this command** stops asking for that same command, and **Deny** hands nothing over.",
     a5="**FoxLocker runs the command with the value.** The value never reaches the agent or its terminal: if the program prints it, it shows as `[NAME]`.",
     a_why="Why the button exists: nothing leaves the vault unless a person at the screen says yes. The agent can see the names of your entries, never their values. If nobody answers within two minutes the request is denied, and every request is listed under **Activity**.",
-    a_change="The agent can also add entries, and they are listed under **Activity**. If it asks to replace or delete one that exists, FoxLocker asks you every time, and nothing changes unless you allow it.",
+    a_change="The agent can also ask to add, replace or delete an entry. FoxLocker asks you every time, and nothing changes unless you allow it.",
     a_req="FoxLocker has to be open and unlocked. The commands the agent can use are in the [technical notes](docs/technical.md#scripts-and-ai-agents).",
     h_wrong="If something goes wrong", w_what="What happened", w_do="What to do",
     w1="I forgot the passphrase", w1d="On the lock screen, click **Use the recovery words**, type the 24 words and choose a new passphrase.",

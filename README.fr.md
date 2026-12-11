@@ -133,7 +133,7 @@ FoxLocker permet à un agent IA, comme Claude Code, d’utiliser un mot de passe
 
 Pourquoi ce bouton existe : rien ne sort du coffre sans qu’une personne, devant l’écran, dise oui. L’agent voit le nom de vos entrées, jamais leur valeur. Si personne ne répond dans les deux minutes, la demande est refusée, et toutes les demandes sont listées dans **Activity**.
 
-L’agent peut aussi créer des entrées ; elles sont listées dans **Activity**. S’il demande à remplacer ou à supprimer une entrée existante, FoxLocker vous pose la question à chaque fois, et rien ne change sans votre accord.
+L’agent peut aussi demander à créer, remplacer ou supprimer une entrée. FoxLocker vous pose la question à chaque fois, et rien ne change sans votre accord.
 
 ![Avec un agent IA](docs/en/approve.png)
 

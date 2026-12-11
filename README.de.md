@@ -133,7 +133,7 @@ FoxLocker kann einen KI-Agenten wie Claude Code ein Passwort oder ein Token benu
 
 Warum es die Schaltfläche gibt: Nichts verlässt den Tresor, ohne dass ein Mensch am Bildschirm zustimmt. Der Agent sieht die Namen Ihrer Einträge, nie die Werte. Antwortet zwei Minuten lang niemand, wird die Anfrage abgelehnt, und jede Anfrage steht unter **Activity**.
 
-Der Agent kann auch Einträge anlegen; sie stehen unter **Activity**. Will er einen vorhandenen Eintrag ersetzen oder löschen, fragt FoxLocker Sie jedes Mal, und ohne Ihre Zustimmung ändert sich nichts.
+Der Agent kann auch darum bitten, einen Eintrag anzulegen, zu ersetzen oder zu löschen. FoxLocker fragt Sie jedes Mal, und ohne Ihre Zustimmung ändert sich nichts.
 
 ![Mit einem KI-Agenten](docs/en/approve.png)
 

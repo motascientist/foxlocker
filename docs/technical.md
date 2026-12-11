@@ -35,7 +35,6 @@ From then on every change is a commit, pushed in the background. Public reposito
 ```
 fox ls                          names and descriptions, never values
 fox run --only A,B -- python job.py   run with entries A and B in the environment
-fox run --all -- ./deploy             run with every entry except notes
 fox set API_KEY --generate      create a random value (works locked); replacing one is asked in the app
 fox rm API_KEY                  delete an entry, after the person allows it in the app
 fox set API_KEY                 open the app so a person types the value

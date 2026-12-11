@@ -131,7 +131,7 @@ O FoxLocker deixa um agente de IA, como o Claude Code, usar uma senha ou um toke
 
 Por que o botão existe: nada sai do cofre sem que uma pessoa, na frente da tela, diga sim. O agente enxerga os nomes dos seus itens, nunca os valores. Se ninguém responder em dois minutos, o pedido é negado, e todo pedido fica listado em **Atividade**.
 
-O agente também pode criar itens, e eles ficam listados em **Atividade**. Se ele pedir para substituir ou apagar um item que já existe, o FoxLocker pergunta a você toda vez, e nada muda sem a sua permissão.
+O agente também pode pedir para criar, trocar ou apagar um item. O FoxLocker pergunta a você toda vez, e nada muda sem a sua permissão.
 
 ![Com um agente de IA](docs/pt/approve.png)
 

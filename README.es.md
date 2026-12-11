@@ -133,7 +133,7 @@ FoxLocker permite que un agente de IA, como Claude Code, use una contraseña o u
 
 Por qué existe el botón: nada sale de la bóveda sin que una persona, delante de la pantalla, diga que sí. El agente ve los nombres de tus entradas, nunca sus valores. Si nadie responde en dos minutos, la solicitud se deniega, y todas quedan registradas en **Activity**.
 
-El agente también puede crear entradas, y quedan registradas en **Activity**. Si pide reemplazar o borrar una que ya existe, FoxLocker te pregunta cada vez, y nada cambia sin tu permiso.
+El agente también puede pedir crear, reemplazar o borrar una entrada. FoxLocker te pregunta cada vez, y nada cambia si no lo permites.
 
 ![Con un agente de IA](docs/en/approve.png)
 

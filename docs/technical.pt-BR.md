@@ -35,7 +35,6 @@ O `fox.exe` é um download separado, ao lado do aplicativo na [página da versã
 ```
 fox ls                          nomes e descrições, nunca valores
 fox run --only A,B -- python job.py   executa com os itens A e B no ambiente
-fox run --all -- ./deploy             executa com todos os itens, menos as notas
 fox set API_KEY --generate      cria um valor aleatório (funciona trancado); trocar um existente pede permissão no aplicativo
 fox rm API_KEY                  apaga um item, depois que a pessoa permite no aplicativo
 fox set API_KEY                 abre o aplicativo para uma pessoa digitar o valor

@@ -364,6 +364,7 @@ async function showApprovals() {
     <dl class="where"><dt>${t('approveProgram')}</dt><dd>${esc(a.program)}</dd><dt>${t('approveFolder')}</dt><dd>${esc(a.cwd)}</dd></dl>
     <p>${t('approveBody')}</p>
     <div class="names">${names}</div>
+    ${a.env?.length ? `<p class="caution">${t('approveEnv')} <span class="mono">${a.env.map(esc).join(', ')}</span></p>` : ''}
     <div class="dialog-actions">${button('deny', t('approveDeny'))}${button('always', t('approveAlways'))}${button('once', t('approveOnce'), true)}</div>
   </div>`;
 }
@@ -413,8 +414,9 @@ function screenLock(message) {
     </form>
     <div class="gate-links">
       <button class="link" data-act="goRecover">${t('useRecovery')}</button>
-      ${S.boot.sync.enabled ? '' : `<button class="link" data-act="openExisting">${t('openAnother')}</button>`}
-    </div>`);
+      <button class="link" data-act="${S.boot.sync.enabled && !S.boot.synced_elsewhere ? 'askLeaveSynced' : 'openExisting'}">${t('openAnother')}</button>
+    </div>
+    <div id="leave"></div>`);
 }
 
 function screenRecover(newDevice) {
@@ -856,6 +858,10 @@ const ACT = {
   async pickNew() {
     const path = await invoke('pick_new_vault');
     if (path) { C.path = path; document.getElementById('cpath').textContent = path; checkCreate(); }
+  },
+  // Leaving the synced vault from the lock screen is said first: it was done by accident before.
+  askLeaveSynced() {
+    document.getElementById('leave').innerHTML = `<div class="banner">${t('leaveSynced')} <button class="link" data-act="openExisting">${t('leaveGo')}</button></div>`;
   },
   async openExisting() {
     const path = await invoke('pick_existing_vault');

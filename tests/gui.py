@@ -212,6 +212,13 @@ try:
         check("always allow works for this run", code == 0 and "got 10" in out, out + err)
         code, out, err, shown = fox_run(None)
         check("and the same command is not asked again", code == 0 and "got 10" in out and page.locator(".dialog").count() == 0, out + err)
+        # The same command from a caller that makes the interpreter load other code is another request.
+        fox_env["PYTHONSTARTUP"] = str(tmp / "not-there.py")
+        code, out, err, shown = fox_run("deny")
+        del fox_env["PYTHONSTARTUP"]
+        check("a loader variable set by the caller is asked again and named", code != 0 and "PYTHONSTARTUP" in shown and "got" not in out, shown + out + err)
+        code, out, err, shown = fox_run(None)
+        check("and without it the command is still allowed", code == 0 and "got 10" in out, out + err)
 
         # The file changes outside the window while an entry is open.
         dotenv = tmp / "from-outside.env"

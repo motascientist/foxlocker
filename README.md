@@ -131,7 +131,7 @@ FoxLocker can let an AI agent, such as Claude Code, use a password or a token wi
 
 Why the button exists: nothing leaves the vault unless a person at the screen says yes. The agent can see the names of your entries, never their values. If nobody answers within two minutes the request is denied, and every request is listed under **Activity**.
 
-The agent can also add entries, and they are listed under **Activity**. If it asks to replace or delete one that exists, FoxLocker asks you every time, and nothing changes unless you allow it.
+The agent can also ask to add, replace or delete an entry. FoxLocker asks you every time, and nothing changes unless you allow it.
 
 ![With an AI agent](docs/en/approve.png)
 

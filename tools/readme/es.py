@@ -61,7 +61,7 @@ T = dict(
     a4="**Cuando el agente necesita un secreto, FoxLocker muestra una ventana** con el comando que quiere ejecutar y las entradas que pide. Haz clic en **Allow once** (permitir una vez). **Always allow this command** deja de preguntar para ese mismo comando, y **Deny** no entrega nada.",
     a5="**FoxLocker ejecuta el comando con el valor.** El valor nunca llega al agente ni a su terminal: si el programa lo imprime, se ve como `[NAME]`.",
     a_why="Por qué existe el botón: nada sale de la bóveda sin que una persona, delante de la pantalla, diga que sí. El agente ve los nombres de tus entradas, nunca sus valores. Si nadie responde en dos minutos, la solicitud se deniega, y todas quedan registradas en **Activity**.",
-    a_change="El agente también puede crear entradas, y quedan registradas en **Activity**. Si pide reemplazar o borrar una que ya existe, FoxLocker te pregunta cada vez, y nada cambia sin tu permiso.",
+    a_change="El agente también puede pedir crear, reemplazar o borrar una entrada. FoxLocker te pregunta cada vez, y nada cambia si no lo permites.",
     a_req="FoxLocker tiene que estar abierto y desbloqueado. Los comandos que el agente puede usar están en las [notas técnicas](docs/technical.md#scripts-and-ai-agents) (en inglés).",
     h_wrong="Si algo sale mal", w_what="Qué pasó", w_do="Qué hacer",
     w1="Olvidé la frase maestra", w1d="En la pantalla de desbloqueo, haz clic en **Use the recovery words**, escribe las 24 palabras y elige una frase nueva.",

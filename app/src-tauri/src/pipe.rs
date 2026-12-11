@@ -374,7 +374,7 @@ fn plan(request: &Request, vault: &foxlocker_core::Vault) -> Result<Plan, Respon
 
 /// `fox set`, `fox rm`, `fox import`: the app makes the change, so it is
 /// sealed and recorded. Replacing or deleting what exists is asked every
-/// time; creating is asked only while agent access is off.
+/// time, and so is creating an entry: what the app adds is sealed as the owner's.
 async fn change<R: AsyncBufRead + Unpin + Send>(request: Request, read: &mut R, app: &AppHandle, shared: &Shared) -> Response {
     let ready = |inner: &mut crate::Inner| -> Result<(), Response> {
         inner.reload().map_err(|e| refused("error", &e))?;
@@ -394,7 +394,7 @@ async fn change<R: AsyncBufRead + Unpin + Send>(request: Request, read: &mut R, 
             Ok(plan) => plan,
             Err(no) => return no,
         };
-        let asking = !plan.existing.is_empty() || (!plan.created.is_empty() && !inner.agent_on());
+        let asking = !plan.existing.is_empty() || !plan.created.is_empty();
         let automatic = cfg!(debug_assertions) && std::env::var("FOX_DEV_APPROVE").is_ok();
         let waiting = (asking && !automatic).then(|| Approval {
             kind: plan.kind.into(),
@@ -402,6 +402,7 @@ async fn change<R: AsyncBufRead + Unpin + Send>(request: Request, read: &mut R, 
             program: String::new(),
             cwd: String::new(),
             names: plan.existing.iter().chain(&plan.created).cloned().collect(),
+            env: Vec::new(),
             key: String::new(),
             reply: None,
         });
@@ -541,7 +542,7 @@ async fn grant<R: AsyncBufRead + Unpin + Send>(request: &RunRequest, read: &mut 
                 return Err(no);
             }
         };
-        let key = ipc::allow_key(&inner.file_name().unwrap_or_default(), &program, &request.args, &request.cwd, &wanted);
+        let key = ipc::allow_key(&inner.file_name().unwrap_or_default(), &program, &request.args, &request.cwd, &wanted, &request.env);
         let allowed_before = inner.config.agent_allowed.contains(&key);
         let automatic = cfg!(debug_assertions) && std::env::var("FOX_DEV_APPROVE").is_ok();
         let waiting = (!allowed_before && !automatic).then(|| Approval {
@@ -550,6 +551,7 @@ async fn grant<R: AsyncBufRead + Unpin + Send>(request: &RunRequest, read: &mut 
             program: program.display().to_string(),
             cwd: request.cwd.clone(),
             names: wanted.clone(),
+            env: ipc::unusual_loaders(&request.env),
             key,
             reply: None,
         });

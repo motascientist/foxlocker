@@ -68,6 +68,8 @@ pub struct Approval {
     pub program: String,
     pub cwd: String,
     pub names: Vec<String>,
+    /// Variables the caller set that change what the program loads.
+    pub env: Vec<String>,
     /// What "always" would allow from now on.
     pub key: String,
     pub reply: Option<tokio::sync::oneshot::Sender<String>>,
@@ -631,6 +633,7 @@ struct ApprovalView {
     program: String,
     cwd: String,
     names: Vec<String>,
+    env: Vec<String>,
 }
 
 #[tauri::command]
@@ -639,7 +642,7 @@ fn pending_approvals(state: State<Shared>) -> Vec<ApprovalView> {
     let mut list: Vec<ApprovalView> = inner
         .approvals
         .iter()
-        .map(|(id, a)| ApprovalView { id: *id, kind: a.kind.clone(), command: a.command.clone(), program: a.program.clone(), cwd: a.cwd.clone(), names: a.names.clone() })
+        .map(|(id, a)| ApprovalView { id: *id, kind: a.kind.clone(), command: a.command.clone(), program: a.program.clone(), cwd: a.cwd.clone(), names: a.names.clone(), env: a.env.clone() })
         .collect();
     list.sort_by_key(|a| a.id);
     list
@@ -710,7 +713,8 @@ pub fn wanted_names(inner: &Inner, names: &Option<Vec<String>>) -> Result<Vec<St
             }
             Ok(list.clone())
         }
-        None => Ok(vault.items.iter().filter(|i| i.kind != "note").map(|i| i.name.clone()).collect()),
+        // The whole vault is never handed over in one request.
+        None => Err("name the entries the command needs".into()),
     }
 }
 

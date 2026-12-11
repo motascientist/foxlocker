@@ -38,9 +38,6 @@ enum Cmd {
         /// The entries the command needs (comma separated)
         #[arg(long, value_delimiter = ',')]
         only: Option<Vec<String>>,
-        /// Every entry of the vault, except notes
-        #[arg(long, conflicts_with = "only")]
-        all: bool,
         #[arg(trailing_var_arg = true, required = true)]
         command: Vec<String>,
     },
@@ -351,9 +348,9 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
         }
 
-        Cmd::Run { only, all, command } => {
-            if only.is_none() && !*all {
-                return Err("name the entries the command needs: --only A,B (or --all for the whole vault)".into());
+        Cmd::Run { only, command } => {
+            if only.is_none() {
+                return Err("name the entries the command needs: --only A,B".into());
             }
             // The app starts the program and sends back what it writes. The
             // values stay there: this process never holds one.

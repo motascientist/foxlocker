@@ -167,20 +167,46 @@ pub fn display_command(args: &[String]) -> String {
         .join(" ")
 }
 
+/// Variables of the caller that decide what code a program loads or which
+/// programs it finds. Whoever sets one of them runs their own code inside a
+/// program the person allowed, so they are part of what was allowed.
+pub const LOADERS: [&str; 22] = [
+    "PATH", "PATHEXT", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONHOME", "PYTHONINSPECT", "PYTHONUSERBASE", "NODE_OPTIONS", "NODE_PATH",
+    "RUBYOPT", "RUBYLIB", "PERL5OPT", "PERL5LIB", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH", "BASH_ENV", "ENV",
+    "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",
+];
+
+/// The loader variables the caller has set, by their upper-case name.
+pub fn loaders(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    env.iter()
+        .filter_map(|(name, value)| {
+            // Windows keeps `Path` and finds it under any spelling.
+            let known = if cfg!(windows) { name.to_ascii_uppercase() } else { name.clone() };
+            (LOADERS.contains(&known.as_str()) && !value.is_empty()).then(|| (known, value.clone()))
+        })
+        .collect()
+}
+
+/// The loader variables worth naming to the person: all but the search paths
+/// every terminal has.
+pub fn unusual_loaders(env: &BTreeMap<String, String>) -> Vec<String> {
+    loaders(env).into_keys().filter(|name| name != "PATH" && name != "PATHEXT").collect()
+}
+
 /// One always-allowed request: this vault, this program file, these exact
-/// arguments, this folder, these entries. Nothing in it is joined with
-/// separators the caller could forge.
-pub fn allow_key(vault_file: &str, program: &Path, args: &[String], cwd: &str, names: &[String]) -> String {
+/// arguments, this folder, these entries, and these loader variables of the
+/// caller. Nothing in it is joined with separators the caller could forge.
+pub fn allow_key(vault_file: &str, program: &Path, args: &[String], cwd: &str, names: &[String], env: &BTreeMap<String, String>) -> String {
     let mut names = names.to_vec();
     names.sort();
     // An array, so the text does not depend on how a map orders its keys.
-    let key = serde_json::json!([vault_file, program.to_string_lossy(), args, cwd, names]);
+    let key = serde_json::json!([vault_file, program.to_string_lossy(), args, cwd, names, loaders(env)]);
     format!("{ALLOW_PREFIX}{key}")
 }
 
-/// Keys written before the app ran the programs itself do not start with
-/// this, and are dropped: they were granted to whoever asked on the pipe.
-pub const ALLOW_PREFIX: &str = "v2:";
+/// Keys written before the loader variables were part of them do not start
+/// with this, and are dropped: they would be honoured for any environment.
+pub const ALLOW_PREFIX: &str = "v3:";
 
 /// Replaces every occurrence of each value with its label.
 pub fn mask(line: &[u8], masks: &[(Vec<u8>, Vec<u8>)]) -> Vec<u8> {
@@ -235,16 +261,26 @@ mod tests {
         let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let names = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let program = Path::new("/usr/bin/python");
-        let key = allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["B", "A"]));
+        let env = |list: &[(&str, &str)]| list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<BTreeMap<_, _>>();
+        let usual = env(&[("PATH", "/usr/bin"), ("HOME", "/home/ana"), ("TERM", "xterm")]);
+        let key = allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["B", "A"]), &usual);
         assert!(key.starts_with(ALLOW_PREFIX));
         // The order of the entries does not matter; everything else does.
-        assert_eq!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A", "B"])));
-        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py", "x"]), "/work", &names(&["A", "B"])));
-        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python job.py"]), "/work", &names(&["A", "B"])));
-        assert_ne!(key, allow_key("vault.fox.env", Path::new("/tmp/python"), &args(&["python", "job.py"]), "/work", &names(&["A", "B"])));
-        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/elsewhere", &names(&["A", "B"])));
-        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A"])));
-        assert_ne!(key, allow_key("other.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A", "B"])));
+        assert_eq!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A", "B"]), &usual));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py", "x"]), "/work", &names(&["A", "B"]), &usual));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python job.py"]), "/work", &names(&["A", "B"]), &usual));
+        assert_ne!(key, allow_key("vault.fox.env", Path::new("/tmp/python"), &args(&["python", "job.py"]), "/work", &names(&["A", "B"]), &usual));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/elsewhere", &names(&["A", "B"]), &usual));
+        assert_ne!(key, allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A"]), &usual));
+        assert_ne!(key, allow_key("other.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A", "B"]), &usual));
+        // A variable that makes the interpreter load other code is another request; so is another search path.
+        let same = |e: &BTreeMap<String, String>| allow_key("vault.fox.env", program, &args(&["python", "job.py"]), "/work", &names(&["A", "B"]), e);
+        assert_ne!(key, same(&env(&[("PATH", "/usr/bin"), ("HOME", "/home/ana"), ("PYTHONSTARTUP", "/tmp/x.py")])));
+        assert_ne!(key, same(&env(&[("PATH", "/tmp/evil:/usr/bin"), ("HOME", "/home/ana")])));
+        assert_ne!(key, same(&env(&[("PATH", "/usr/bin"), ("NODE_OPTIONS", "--require /tmp/x.js")])));
+        // What does not load code does not count: a terminal's own variables change all the time.
+        assert_eq!(key, same(&env(&[("PATH", "/usr/bin"), ("HOME", "/elsewhere"), ("WT_SESSION", "abc")])));
+        assert_eq!(unusual_loaders(&env(&[("PATH", "/usr/bin"), ("PYTHONPATH", "/x"), ("NODE_OPTIONS", "")])), vec!["PYTHONPATH".to_string()]);
     }
 
     #[test]

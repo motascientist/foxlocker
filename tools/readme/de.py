@@ -61,7 +61,7 @@ T = dict(
     a4="**Braucht der Agent ein Geheimnis, zeigt FoxLocker ein Fenster** mit dem Befehl, den er ausführen will, und den gewünschten Einträgen. Klicken Sie auf **Allow once** (einmal erlauben). **Always allow this command** fragt bei genau diesem Befehl nicht mehr nach, und **Deny** gibt nichts heraus.",
     a5="**FoxLocker führt den Befehl mit dem Wert aus.** Der Wert erreicht weder den Agenten noch dessen Terminal: Gibt das Programm ihn aus, steht dort `[NAME]`.",
     a_why="Warum es die Schaltfläche gibt: Nichts verlässt den Tresor, ohne dass ein Mensch am Bildschirm zustimmt. Der Agent sieht die Namen Ihrer Einträge, nie die Werte. Antwortet zwei Minuten lang niemand, wird die Anfrage abgelehnt, und jede Anfrage steht unter **Activity**.",
-    a_change="Der Agent kann auch Einträge anlegen; sie stehen unter **Activity**. Will er einen vorhandenen Eintrag ersetzen oder löschen, fragt FoxLocker Sie jedes Mal, und ohne Ihre Zustimmung ändert sich nichts.",
+    a_change="Der Agent kann auch darum bitten, einen Eintrag anzulegen, zu ersetzen oder zu löschen. FoxLocker fragt Sie jedes Mal, und ohne Ihre Zustimmung ändert sich nichts.",
     a_req="FoxLocker muss geöffnet und entsperrt sein. Die Befehle, die der Agent benutzen kann, stehen in den [technischen Hinweisen](docs/technical.md#scripts-and-ai-agents) (auf Englisch).",
     h_wrong="Wenn etwas schiefgeht", w_what="Was passiert ist", w_do="Was zu tun ist",
     w1="Ich habe die Passphrase vergessen", w1d="Klicken Sie auf dem Sperrbildschirm auf **Use the recovery words**, geben Sie die 24 Wörter ein und wählen Sie eine neue Passphrase.",

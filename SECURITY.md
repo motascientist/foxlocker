@@ -61,15 +61,15 @@ What holds:
 - Sealed values found in the program's output are replaced with `[NAME]` before the output leaves the app.
 - If the caller goes away (closed terminal, Ctrl+C), the program is ended. On Windows, so is everything it started.
 - **The command does not replace or delete what exists.** `fox set` on an existing entry, `fox import --replace` and `fox rm` are requests to the app: the window names the entries, the person allows or denies, every time, and the app makes the change, seals it and records it. With the app closed or locked they are refused.
-- Creating an entry through the app is not asked while **Agent access** is on, and is recorded. With it off, creating is asked too. With the app closed or locked, the command can still add a new entry to the file; it carries no seal and waits for the person at the next unlock.
+- Creating an entry through the app is asked as well, every time, and recorded: what the app adds is sealed as the owner's. With the app closed or locked, the command can still add a new entry to the file; it carries no seal and waits for the person at the next unlock.
 
 What does not hold:
 
 - **A program that was allowed is trusted with what it received.** It can encode its output to avoid masking, or write the values to a file or the network. The prompt shows a command line, not what the program will do.
 - **Allowing a command from then on trusts the files it runs.** `python job.py` is allowed as a command line; whoever can edit `job.py`, or the program file itself, decides what runs with the values next time. Use it only for programs the agent cannot change.
 - **The vault is a text file.** Whoever can run the command can also edit or delete lines in the file. That is not prevented; the seal finds it, and the device's trusted copy can put the entry back.
-- **An entry is an environment variable.** One named `PYTHONPATH` or `NODE_OPTIONS` reaches every program started with `--all`. This is why creating entries is asked while agent access is off.
-- **The environment comes from the caller.** Variables such as `PYTHONPATH` or `NODE_OPTIONS` change what an interpreter loads. They are not shown in the prompt.
+- **An entry is an environment variable.** One named `PYTHONPATH` or `NODE_OPTIONS` changes what the program it is handed to loads. A request names its entries one by one (there is no way to ask for the whole vault), and the window shows them.
+- **The rest of the environment comes from the caller.** The variables that decide what code is loaded or found (`PATH`, `PYTHONPATH`, `PYTHONSTARTUP`, `NODE_OPTIONS`, `LD_PRELOAD` and the like) are part of what "from then on" allows, and the unusual ones are named in the prompt: a request that comes with different ones is asked again. Any other variable is passed as it comes and is not shown, so a program that takes, say, the address of its server from the environment can be pointed elsewhere by whoever asks.
 - **The prompt can be answered by anything that controls the screen.** Malware running as the user can click.
 - The activity list lets the owner see what ran, allowed or denied.
 

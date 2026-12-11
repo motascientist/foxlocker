@@ -61,7 +61,7 @@ T = dict(
     a4="**Quand l’agent a besoin d’un secret, FoxLocker affiche une fenêtre** avec la commande qu’il veut lancer et les entrées demandées. Cliquez sur **Allow once** (autoriser une fois). **Always allow this command** ne redemande plus pour cette même commande, et **Deny** ne donne rien.",
     a5="**FoxLocker exécute la commande avec la valeur.** La valeur n’atteint jamais l’agent ni son terminal : si le programme l’affiche, on lit `[NAME]`.",
     a_why="Pourquoi ce bouton existe : rien ne sort du coffre sans qu’une personne, devant l’écran, dise oui. L’agent voit le nom de vos entrées, jamais leur valeur. Si personne ne répond dans les deux minutes, la demande est refusée, et toutes les demandes sont listées dans **Activity**.",
-    a_change="L’agent peut aussi créer des entrées ; elles sont listées dans **Activity**. S’il demande à remplacer ou à supprimer une entrée existante, FoxLocker vous pose la question à chaque fois, et rien ne change sans votre accord.",
+    a_change="L’agent peut aussi demander à créer, remplacer ou supprimer une entrée. FoxLocker vous pose la question à chaque fois, et rien ne change sans votre accord.",
     a_req="FoxLocker doit être ouvert et déverrouillé. Les commandes que l’agent peut utiliser sont dans les [notes techniques](docs/technical.md#scripts-and-ai-agents) (en anglais).",
     h_wrong="En cas de problème", w_what="Ce qui s’est passé", w_do="Que faire",
     w1="J’ai oublié la phrase secrète", w1d="Sur l’écran de déverrouillage, cliquez sur **Use the recovery words**, saisissez les 24 mots et choisissez une nouvelle phrase.",

@@ -60,7 +60,7 @@ T = dict(
     a4="**Quando o agente precisar de um segredo, o FoxLocker mostra uma janela** com o comando que ele quer rodar e os itens que pede. Clique em **Permitir uma vez**. **Sempre permitir este comando** para de perguntar para aquele mesmo comando, e **Negar** não entrega nada.",
     a5="**O FoxLocker roda o comando com o valor.** O valor nunca chega ao agente nem ao terminal dele: se o programa imprimir, sai como `[NOME]`.",
     a_why="Por que o botão existe: nada sai do cofre sem que uma pessoa, na frente da tela, diga sim. O agente enxerga os nomes dos seus itens, nunca os valores. Se ninguém responder em dois minutos, o pedido é negado, e todo pedido fica listado em **Atividade**.",
-    a_change="O agente também pode criar itens, e eles ficam listados em **Atividade**. Se ele pedir para substituir ou apagar um item que já existe, o FoxLocker pergunta a você toda vez, e nada muda sem a sua permissão.",
+    a_change="O agente também pode pedir para criar, trocar ou apagar um item. O FoxLocker pergunta a você toda vez, e nada muda sem a sua permissão.",
     a_req="O FoxLocker precisa estar aberto e destrancado. Os comandos que o agente pode usar estão nas [notas técnicas](docs/technical.pt-BR.md#scripts-e-agentes-de-ia).",
     h_wrong="Se algo der errado", w_what="O que aconteceu", w_do="O que fazer",
     w1="Esqueci a frase-mestra", w1d="Na tela de destrancar, clique em **Usar as palavras de recuperação**, digite as 24 palavras e escolha uma frase nova.",
