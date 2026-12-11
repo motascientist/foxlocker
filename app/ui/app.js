@@ -385,7 +385,7 @@ async function showReview() {
   const label = { added: t('reviewAdded'), changed: t('reviewChanged'), removed: t('reviewRemoved') };
   const rows = review.findings.map((f) => `<div class="finding">
       <span class="tag ${f.change}">${label[f.change]}</span>
-      <span class="what"><b>${esc(f.title || f.name)}</b><code>${esc(f.name)}</code></span>
+      <span class="what"><b>${esc(f.title || f.name)}</b>${f.title ? `<code>${esc(f.name)}</code>` : ''}</span>
       ${f.can_undo ? `<label class="undo"><input type="checkbox" data-undo="${esc(f.name)}"> ${t('reviewUndo')}</label>` : ''}
     </div>`).join('');
   $root.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog" aria-label="${t('reviewTitle')}">

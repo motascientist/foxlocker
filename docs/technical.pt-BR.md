@@ -74,7 +74,7 @@ Os valores são textos cifrados age padrão (base64, sem preenchimento) com `{"n
 
 ## Segurança
 
-Versão 0.1. O Windows é a plataforma testada. **O código não passou por revisão de segurança independente.** Leia o [SECURITY.md](../SECURITY.md) (em inglês) para saber o que o desenho protege e o que não protege, antes de confiar a ele algo importante.
+Versão 0.2. O Windows é a plataforma testada. **O código não passou por revisão de segurança independente.** Leia o [SECURITY.md](../SECURITY.md) (em inglês) para saber o que o desenho protege e o que não protege, antes de confiar a ele algo importante.
 
 ## Compilar
 

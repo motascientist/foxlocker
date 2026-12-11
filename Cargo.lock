@@ -1499,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "foxlocker"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "foxlocker-core",
@@ -1516,7 +1516,7 @@ dependencies = [
 
 [[package]]
 name = "foxlocker-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "foxlocker-core",
@@ -1526,7 +1526,7 @@ dependencies = [
 
 [[package]]
 name = "foxlocker-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "age",
  "age-core",

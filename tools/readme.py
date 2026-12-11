@@ -133,6 +133,8 @@ TEMPLATE = """# FoxLocker
 
 {a_why}
 
+{a_change}
+
 ![{h_agent}](docs/{shots}/approve.png)
 
 {a_req}
@@ -147,6 +149,8 @@ TEMPLATE = """# FoxLocker
 | {w4} | {w4d} |
 | {w5} | {w5d} |
 | {w6} | {w6d} |
+| {w7} | {w7d} |
+| {w8} | {w8d} |
 
 ## {h_faq}
 

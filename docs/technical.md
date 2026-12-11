@@ -74,7 +74,7 @@ The values are standard age ciphertexts (base64, unpadded) holding `{"n": name, 
 
 ## Security
 
-Version 0.1. Windows is the tested platform. **The code has not had an independent security review.** Read [SECURITY.md](../SECURITY.md) for what the design protects and what it does not, before trusting it with anything that matters.
+Version 0.2. Windows is the tested platform. **The code has not had an independent security review.** Read [SECURITY.md](../SECURITY.md) for what the design protects and what it does not, before trusting it with anything that matters.
 
 ## Build
 

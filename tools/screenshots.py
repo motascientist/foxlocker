@@ -35,6 +35,8 @@ SHOTS = [
     ("16-new-computer", "?stage=welcome&screen=newdevice&lang={lang}&theme={theme}", 1120, 760),
     ("17-github", "?stage=welcome&screen=github&lang={lang}&theme={theme}", 1120, 720),
     ("18-approve", "?stage=unlocked&select=DATABASE_URL&sheet=approve&lang={lang}&theme={theme}", 1120, 720),
+    ("19-review", "?stage=unlocked&select=DATABASE_URL&sheet=review&lang={lang}&theme={theme}", 1120, 720),
+    ("20-replaced", "?stage=replaced&lang={lang}&theme={theme}", 1120, 720),
     ("09-narrow", "?stage=unlocked&lang={lang}&theme={theme}", 460, 720),
 ]
 

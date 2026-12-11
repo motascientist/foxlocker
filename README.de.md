@@ -129,9 +129,11 @@ FoxLocker kann einen KI-Agenten wie Claude Code ein Passwort oder ein Token benu
 2. **Schalten Sie Agent access ein**, den Schalter unten in der linken Spalte von FoxLocker. Er ist anfangs aus.
 3. **Zeigen Sie dem Agenten, wie er fragt.** Fügen Sie den Text aus [AGENTS.md](AGENTS.md) (auf Englisch) in die Anweisungen des Agenten ein.
 4. **Braucht der Agent ein Geheimnis, zeigt FoxLocker ein Fenster** mit dem Befehl, den er ausführen will, und den gewünschten Einträgen. Klicken Sie auf **Allow once** (einmal erlauben). **Always allow this command** fragt bei genau diesem Befehl nicht mehr nach, und **Deny** gibt nichts heraus.
-5. **Der Befehl läuft mit dem Wert.** Auf der Seite des Agenten erscheint das Geheimnis nie: Gibt das Programm es aus, steht dort `[NAME]`.
+5. **FoxLocker führt den Befehl mit dem Wert aus.** Der Wert erreicht weder den Agenten noch dessen Terminal: Gibt das Programm ihn aus, steht dort `[NAME]`.
 
 Warum es die Schaltfläche gibt: Nichts verlässt den Tresor, ohne dass ein Mensch am Bildschirm zustimmt. Der Agent sieht die Namen Ihrer Einträge, nie die Werte. Antwortet zwei Minuten lang niemand, wird die Anfrage abgelehnt, und jede Anfrage steht unter **Activity**.
+
+Der Agent kann auch Einträge anlegen; sie stehen unter **Activity**. Will er einen vorhandenen Eintrag ersetzen oder löschen, fragt FoxLocker Sie jedes Mal, und ohne Ihre Zustimmung ändert sich nichts.
 
 ![Mit einem KI-Agenten](docs/en/approve.png)
 
@@ -147,6 +149,8 @@ FoxLocker muss geöffnet und entsperrt sein. Die Befehle, die der Agent benutzen
 | Ich habe die Passphrase **und** die 24 Wörter verloren | Der Tresor lässt sich nicht mehr öffnen, weder von Ihnen noch von sonst jemandem. Es gibt keine Hintertür und niemanden, den man anrufen könnte. |
 | Windows meldet, die Datei könne gefährlich sein | Das meldet es bei jeder neuen App, deren Autor kein Zertifikat gekauft hat. Klicken Sie auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. |
 | Ich möchte weder Ketten noch Ton | **Settings → When the vault opens**: Wählen Sie **Chains, no sound** oder **Nothing**. |
+| FoxLocker meldet, der Tresor sei außerhalb der App geändert worden | Etwas wurde ohne die App hinzugefügt, geändert oder entfernt: ein anderer Computer, der Befehl `fox` bei geschlossener App, eine Änderung von Hand oder jemand mit Zugriff auf die Datei. Waren Sie es, klicken Sie auf **Confirm**. Setzen Sie bei allem, was Sie nicht erkennen, das Häkchen **Undo**; dieser Eintrag wird wieder so, wie dieser Computer ihn zuletzt gesehen hat. |
+| FoxLocker meldet, dies sei nicht der Tresor, den dieser Computer kennt | Der Schlüssel in der Datei wurde ausgetauscht; es ist nicht mehr Ihr Tresor. Klicken Sie auf **Put back the copy this computer trusted**. Dieser Bildschirm fragt nie nach Ihrer Passphrase oder den 24 Wörtern; geben Sie sie deswegen nirgends ein. |
 
 ## Häufige Fragen
 

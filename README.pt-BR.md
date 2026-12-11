@@ -127,9 +127,11 @@ O FoxLocker deixa um agente de IA, como o Claude Code, usar uma senha ou um toke
 2. **Ligue o Acesso do agente**, a chave no pé da coluna da esquerda do FoxLocker. Ela começa desligada.
 3. **Ensine o agente a pedir.** Cole o texto do [AGENTS.md](AGENTS.md) (em inglês) nas instruções do agente.
 4. **Quando o agente precisar de um segredo, o FoxLocker mostra uma janela** com o comando que ele quer rodar e os itens que pede. Clique em **Permitir uma vez**. **Sempre permitir este comando** para de perguntar para aquele mesmo comando, e **Negar** não entrega nada.
-5. **O comando roda com o valor.** Do lado do agente o segredo nunca aparece: se o programa imprimir, sai como `[NOME]`.
+5. **O FoxLocker roda o comando com o valor.** O valor nunca chega ao agente nem ao terminal dele: se o programa imprimir, sai como `[NOME]`.
 
 Por que o botão existe: nada sai do cofre sem que uma pessoa, na frente da tela, diga sim. O agente enxerga os nomes dos seus itens, nunca os valores. Se ninguém responder em dois minutos, o pedido é negado, e todo pedido fica listado em **Atividade**.
+
+O agente também pode criar itens, e eles ficam listados em **Atividade**. Se ele pedir para substituir ou apagar um item que já existe, o FoxLocker pergunta a você toda vez, e nada muda sem a sua permissão.
 
 ![Com um agente de IA](docs/pt/approve.png)
 
@@ -145,6 +147,8 @@ O FoxLocker precisa estar aberto e destrancado. Os comandos que o agente pode us
 | Perdi a frase-mestra **e** as 24 palavras | O cofre não pode ser aberto, nem por você nem por mais ninguém. Não existe porta dos fundos nem a quem recorrer. |
 | O Windows diz que o arquivo pode ser perigoso | Ele diz isso de todo aplicativo novo cujo autor não comprou um certificado. Clique em **Mais informações** e depois em **Executar assim mesmo**. |
 | Não quero as correntes nem o som | **Ajustes → Ao abrir o cofre**: escolha **Correntes, sem som** ou **Nada**. |
+| O FoxLocker diz que o cofre mudou fora dele | Algo foi adicionado, alterado ou removido sem o aplicativo: outro computador, o comando `fox` com o aplicativo fechado, uma edição à mão ou alguém com acesso ao arquivo. Se foi você, clique em **Confirmar**. Marque **Desfazer** no que não reconhecer, e aquele item volta a ser como este computador viu da última vez. |
+| O FoxLocker diz que este não é o cofre que este computador conhece | A chave dentro do arquivo foi trocada, então ele deixou de ser o seu cofre. Clique em **Devolver a cópia em que este computador confiava**. Essa tela nunca pede a frase-mestra nem as 24 palavras; não as digite em lugar nenhum por causa dela. |
 
 ## Perguntas comuns
 

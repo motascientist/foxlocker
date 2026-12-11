@@ -127,9 +127,11 @@ FoxLocker can let an AI agent, such as Claude Code, use a password or a token wi
 2. **Turn on Agent access**, the switch at the bottom of the left column in FoxLocker. It starts off.
 3. **Tell the agent how to ask.** Paste the text of [AGENTS.md](AGENTS.md) into the agent's instructions.
 4. **When the agent needs a secret, FoxLocker shows a window** with the command it wants to run and the entries it asks for. Click **Allow once**. **Always allow this command** stops asking for that same command, and **Deny** hands nothing over.
-5. **The command runs with the value.** On the agent's side the secret never appears: if the program prints it, it shows as `[NAME]`.
+5. **FoxLocker runs the command with the value.** The value never reaches the agent or its terminal: if the program prints it, it shows as `[NAME]`.
 
 Why the button exists: nothing leaves the vault unless a person at the screen says yes. The agent can see the names of your entries, never their values. If nobody answers within two minutes the request is denied, and every request is listed under **Activity**.
+
+The agent can also add entries, and they are listed under **Activity**. If it asks to replace or delete one that exists, FoxLocker asks you every time, and nothing changes unless you allow it.
 
 ![With an AI agent](docs/en/approve.png)
 
@@ -145,6 +147,8 @@ FoxLocker has to be open and unlocked. The commands the agent can use are in the
 | I lost the passphrase **and** the 24 words | The vault cannot be opened, by you or by anyone else. There is no back door and nobody to call. |
 | Windows says the file may be dangerous | It says so about every new app whose author did not buy a certificate. Click **More info**, then **Run anyway**. |
 | I do not want the chains or the sound | **Settings → When the vault opens**: choose **Chains, no sound** or **Nothing**. |
+| FoxLocker says the vault changed outside it | Something was added, changed or removed without the app: another computer, the `fox` command while the app was closed, an edit by hand, or someone who can reach the file. If it was you, click **Confirm**. Tick **Undo** on anything you do not recognise, and that entry goes back to how this computer last saw it. |
+| FoxLocker says this is not the vault this computer knows | The key inside the file was replaced, so it is no longer your vault. Click **Put back the copy this computer trusted**. That screen never asks for your passphrase or your 24 words; do not type them anywhere because of it. |
 
 ## Common questions
 

@@ -8,7 +8,10 @@ import json, os, pathlib, socket, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BIN = ROOT / "target" / "debug"
+# FOX_TEST_PROFILE=release drives the binaries that are shipped. Their window
+# is not hidden (that is a debug-only switch), so it shows while the test runs.
+BIN = ROOT / "target" / os.environ.get("FOX_TEST_PROFILE", "debug")
+EXAMPLES = ROOT / "target" / "debug" / "examples"
 PASS = "correct horse battery staple"
 
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="fox-gui-"))
@@ -16,7 +19,7 @@ vault = tmp / "vault.fox.env"
 home = tmp / "home"
 home.mkdir()
 (home / "config.json").write_text(json.dumps({"vault_path": str(vault), "lang": "en"}))
-subprocess.run([str(BIN / "examples" / "make_vault.exe"), str(vault), PASS], check=True)
+subprocess.run([str(EXAMPLES / "make_vault.exe"), str(vault), PASS], check=True)
 
 with socket.socket() as s:
     s.bind(("127.0.0.1", 0))
@@ -360,7 +363,7 @@ try:
         browser.close()
         app.kill()
         app.wait()
-        subprocess.run([str(BIN / "examples" / "heavy_key.exe"), str(vault), "passphrase of the second computer", "19"], check=True, env=env)
+        subprocess.run([str(EXAMPLES / "heavy_key.exe"), str(vault), "passphrase of the second computer", "19"], check=True, env=env)
         check("the test key was made heavy", key_cost() == 19, str(key_cost()))
         app = subprocess.Popen([str(BIN / "foxlocker.exe")], env=env)
         browser = None

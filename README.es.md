@@ -129,9 +129,11 @@ FoxLocker permite que un agente de IA, como Claude Code, use una contraseña o u
 2. **Activa Agent access**, el interruptor al pie de la columna izquierda de FoxLocker. Empieza apagado.
 3. **Enseña al agente a pedir.** Pega el texto de [AGENTS.md](AGENTS.md) (en inglés) en las instrucciones del agente.
 4. **Cuando el agente necesita un secreto, FoxLocker muestra una ventana** con el comando que quiere ejecutar y las entradas que pide. Haz clic en **Allow once** (permitir una vez). **Always allow this command** deja de preguntar para ese mismo comando, y **Deny** no entrega nada.
-5. **El comando se ejecuta con el valor.** Del lado del agente el secreto nunca aparece: si el programa lo imprime, se ve como `[NAME]`.
+5. **FoxLocker ejecuta el comando con el valor.** El valor nunca llega al agente ni a su terminal: si el programa lo imprime, se ve como `[NAME]`.
 
 Por qué existe el botón: nada sale de la bóveda sin que una persona, delante de la pantalla, diga que sí. El agente ve los nombres de tus entradas, nunca sus valores. Si nadie responde en dos minutos, la solicitud se deniega, y todas quedan registradas en **Activity**.
+
+El agente también puede crear entradas, y quedan registradas en **Activity**. Si pide reemplazar o borrar una que ya existe, FoxLocker te pregunta cada vez, y nada cambia sin tu permiso.
 
 ![Con un agente de IA](docs/en/approve.png)
 
@@ -147,6 +149,8 @@ FoxLocker tiene que estar abierto y desbloqueado. Los comandos que el agente pue
 | Perdí la frase maestra **y** las 24 palabras | La bóveda no se puede abrir, ni tú ni nadie. No hay puerta trasera ni a quién llamar. |
 | Windows dice que el archivo puede ser peligroso | Lo dice de toda aplicación nueva cuyo autor no compró un certificado. Haz clic en **Más información** y luego en **Ejecutar de todas formas**. |
 | No quiero las cadenas ni el sonido | **Settings → When the vault opens**: elige **Chains, no sound** o **Nothing**. |
+| FoxLocker dice que la bóveda cambió fuera de la aplicación | Algo se añadió, cambió o eliminó sin la aplicación: otro equipo, el comando `fox` con la aplicación cerrada, una edición a mano o alguien con acceso al archivo. Si fuiste tú, haz clic en **Confirm**. Marca **Undo** en lo que no reconozcas, y esa entrada vuelve a estar como este equipo la vio por última vez. |
+| FoxLocker dice que esta no es la bóveda que este equipo conoce | La clave dentro del archivo fue reemplazada, así que ya no es tu bóveda. Haz clic en **Put back the copy this computer trusted**. Esa pantalla nunca pide tu frase maestra ni las 24 palabras; no las escribas en ningún sitio por ella. |
 
 ## Preguntas frecuentes
 

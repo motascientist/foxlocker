@@ -43,7 +43,7 @@ What the seal does not give:
 - **A device being set up has nothing to compare with.** It accepts any copy whose seals hold, including an old one, and if the header's seal is broken it can say that entries may be missing but not which. A file with no seal at all is taken for a vault from before version 0.2 and sealed as it is, with a notice saying so: on a new device, that notice is the only sign that seals were stripped.
 - **It is not a signature.** Every device that holds the key can make seals. The seal says "someone with the key", not which device.
 - **Free comments and the order of entries are not covered**, nor is the list of empty folders.
-- **Version 0.1 does not keep seals.** A vault saved by it comes back without them, and the next version shows every difference for review.
+- **Version 0.1 does not keep seals.** A vault saved by it comes back without them, and version 0.2 then shows every difference for review.
 - **Not move a sealed value under another name.** The name is bound inside the ciphertext; the app reports the entry as damaged.
 - **Not silently replace the key.** The public key is pinned on each machine at unlock. The command refuses to seal to a different key, and the app locks if the header changes while it is open. A file whose key differs from the pinned one is not offered the passphrase or the recovery words: the app says the key was replaced, and offers to put back the copy that device trusted (the file found is set aside, not deleted), to open another vault, or, if the person put the file there themselves, to use it.
 

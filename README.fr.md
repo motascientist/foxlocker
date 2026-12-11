@@ -129,9 +129,11 @@ FoxLocker permet à un agent IA, comme Claude Code, d’utiliser un mot de passe
 2. **Activez Agent access**, l’interrupteur en bas de la colonne de gauche de FoxLocker. Il est éteint au départ.
 3. **Expliquez à l’agent comment demander.** Collez le texte de [AGENTS.md](AGENTS.md) (en anglais) dans les instructions de l’agent.
 4. **Quand l’agent a besoin d’un secret, FoxLocker affiche une fenêtre** avec la commande qu’il veut lancer et les entrées demandées. Cliquez sur **Allow once** (autoriser une fois). **Always allow this command** ne redemande plus pour cette même commande, et **Deny** ne donne rien.
-5. **La commande s’exécute avec la valeur.** Côté agent, le secret n’apparaît jamais : si le programme l’affiche, on lit `[NAME]`.
+5. **FoxLocker exécute la commande avec la valeur.** La valeur n’atteint jamais l’agent ni son terminal : si le programme l’affiche, on lit `[NAME]`.
 
 Pourquoi ce bouton existe : rien ne sort du coffre sans qu’une personne, devant l’écran, dise oui. L’agent voit le nom de vos entrées, jamais leur valeur. Si personne ne répond dans les deux minutes, la demande est refusée, et toutes les demandes sont listées dans **Activity**.
+
+L’agent peut aussi créer des entrées ; elles sont listées dans **Activity**. S’il demande à remplacer ou à supprimer une entrée existante, FoxLocker vous pose la question à chaque fois, et rien ne change sans votre accord.
 
 ![Avec un agent IA](docs/en/approve.png)
 
@@ -147,6 +149,8 @@ FoxLocker doit être ouvert et déverrouillé. Les commandes que l’agent peut 
 | J’ai perdu la phrase secrète **et** les 24 mots | Le coffre ne peut plus être ouvert, ni par vous ni par personne. Il n’y a pas de porte dérobée ni de service à appeler. |
 | Windows dit que le fichier peut être dangereux | Il le dit de toute application nouvelle dont l’auteur n’a pas acheté de certificat. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**. |
 | Je ne veux ni les chaînes ni le son | **Settings → When the vault opens** : choisissez **Chains, no sound** ou **Nothing**. |
+| FoxLocker indique que le coffre a changé en dehors de l’application | Quelque chose a été ajouté, modifié ou supprimé sans l’application : un autre ordinateur, la commande `fox` alors que l’application était fermée, une modification à la main ou quelqu’un qui a accès au fichier. Si c’était vous, cliquez sur **Confirm**. Cochez **Undo** pour tout ce que vous ne reconnaissez pas : l’entrée revient à l’état où cet ordinateur l’a vue la dernière fois. |
+| FoxLocker indique que ce n’est pas le coffre que cet ordinateur connaît | La clé contenue dans le fichier a été remplacée : ce n’est plus votre coffre. Cliquez sur **Put back the copy this computer trusted**. Cet écran ne demande jamais votre phrase secrète ni vos 24 mots ; ne les saisissez nulle part à cause de lui. |
 
 ## Questions fréquentes
 
