@@ -35,7 +35,7 @@ const MOCK = (() => {
   const pool = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
 
   const api = {
-    boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, review: false, first_seal: false, can_restore: true, synced_elsewhere: false, config, version: '0.2.0', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
+    boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, review: false, first_seal: false, can_restore: true, synced_elsewhere: false, config, version: '0.2.1', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
     note_of: ({ name }) => items.find((i) => i.name === name)?.note || '',
     use_synced_vault: () => api.boot(),
     pending_approvals: () => (new URLSearchParams(location.search).get('sheet') === 'approve' ? [{ id: 1, kind: 'run', command: 'python scripts/sync_invoices.py --month 2026-12', program: 'C:\\Python313\\python.exe', cwd: 'D:\\work\\invoices', names: ['PAYMENTS_SECRET_KEY', 'DATABASE_URL'], env: [] }] : []),
