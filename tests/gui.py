@@ -401,6 +401,8 @@ try:
             def do_GET(self):
                 if self.server.kind == "flow":
                     return self.reply(200, b'{"data":{"userManagement":{"authenticationMethod":"email"}}}') if self.path == "/rest/settings" else self.reply(200, b"<html></html>")
+                if self.server.kind == "plain":
+                    return self.reply(200, b"<html>sign in</html>")
                 given = self.headers.get("Authorization")
                 if given is None:
                     return self.reply(401, b"", [("WWW-Authenticate", 'Basic realm="x"')])
@@ -414,7 +416,7 @@ try:
                     return self.reply(401, b'{"code":998,"message":"MFA Error"}')
                 self.reply(200 if right and body.get("emailOrLdapLoginId") == "ops@example.com" else 401, b'{"code":401}')
         sites = {}
-        for kind in ("flow", "basic"):
+        for kind in ("flow", "basic", "plain"):
             server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
             server.kind = kind
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -425,12 +427,13 @@ try:
                           f"Flow wrong,{sites['flow']},old@example.com,stale-pass-0,\n"
                           f"Flow second factor,{sites['flow']},mfa@example.com,flow-pass-1,\n"
                           f"Basic site,{sites['basic']}/private,ana,basic-pass-1,\n"
+                          f"Plain site,{sites['plain']}/login,ana,plain-pass-1,\n"
                           "Somewhere else,https://plain.invalid,ana,whatever-1,\n", encoding="utf-8")
         proc = fox_import(str(logins), "--from", "chrome")
         page.wait_for_selector("#sheet-root .implist", timeout=15000)
         page.click("[data-act=importApply]")
         out, err = proc.communicate(timeout=40)
-        check("the logins to test are in", proc.returncode == 0 and "added (5)" in out, out + err)
+        check("the logins to test are in", proc.returncode == 0 and "added (6)" in out, out + err)
 
         def fox_verify(name, decision="once"):
             proc = subprocess.Popen([str(BIN / "fox.exe"), "verify", name], env=fox_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -463,12 +466,19 @@ try:
         check("the window says where it will connect before trying", "127.0.0.1" in page.inner_text("#detail .checkrow") and len(tries) == before)
         page.click("[data-act=checkGo]")
         check("a site behind Basic authentication is tested by the protocol itself", until(lambda: "Works: checked" in page.inner_text("#detail .checkrow")) and len(tries) == before + 1, page.inner_text("#detail"))
+        check("the app says the result itself: one button, nothing to answer", page.locator("#detail .checkrow:not(.twin) .btn").count() == 1 and page.locator("#detail [data-act=markChecked]").count() == 0)
+        # A site whose sign-in the app does not know: nothing is sent, and only then the person is asked.
+        before = len(tries)
+        page.click(".row[data-name=PLAIN_SITE]")
+        page.click("[data-act=checkAsk]")
+        page.click("[data-act=checkGo]")
+        check("for a site it cannot test, the app sends nothing and asks the person instead", until(lambda: "Did this password get you in?" in page.inner_text("#detail .checkrow")) and len(tries) == before and "plain-pass" not in str(tries), page.inner_text("#detail"))
         page.click("#detail [data-act=markChecked][data-result=bad]")
-        check("the person can mark the result by hand", until(lambda: "Does not work" in page.inner_text("#detail .checkrow") and read_vault().count("#: checked = bad") == 2))
+        check("and the answer is written in the entry", until(lambda: "Does not work" in page.inner_text("#detail .checkrow") and read_vault().count("#: checked = bad") == 2))
         page.select_option("select[data-in=kindfilter]", "bad")
-        check("the logins that do not work can be listed on their own", until(lambda: sorted(r.get_attribute("data-name") for r in page.locator(".row").all()) == ["BASIC_SITE", "FLOW_WRONG"]))
+        check("the logins that do not work can be listed on their own", until(lambda: sorted(r.get_attribute("data-name") for r in page.locator(".row").all()) == ["FLOW_WRONG", "PLAIN_SITE"]))
         page.select_option("select[data-in=kindfilter]", "*")
-        page.click(".row[data-name=BASIC_SITE]")
+        page.click(".row[data-name=PLAIN_SITE]")
         page.click("[data-act=edit]")
         page.fill("#euser", "ana.new")
         page.click("[data-act=saveItem]")

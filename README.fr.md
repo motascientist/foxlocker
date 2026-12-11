@@ -113,8 +113,8 @@ Avec un agent IA, l’agent lance `fox import <fichier> --from chrome` (ou `bitw
 
 Un coffre rempli au fil des années accumule des mots de passe qui ont été changés ailleurs. Chaque identifiant indique s’il a été vérifié : **Works**, **Does not work** ou **Never checked**.
 
-- **Connectez-vous comme d’habitude**, puis ouvrez l’entrée et cliquez sur **It worked** ou **It does not work**.
-- **Ou cliquez sur Test on the site.** FoxLocker indique à quel site il va se connecter et tente une seule connexion. Cela ne fonctionne que pour les sites dont FoxLocker connaît la connexion (aujourd’hui : n8n et les sites protégés par l’authentification HTTP Basic). Pour tout autre site, il le dit et n’envoie rien.
+- **Ouvrez l’identifiant et cliquez sur Test on the site.** FoxLocker indique à quel site il va se connecter, tente une seule connexion et inscrit le résultat dans l’entrée.
+- **Cela fonctionne pour les sites dont FoxLocker connaît la connexion** (aujourd’hui : n8n et les sites protégés par l’authentification HTTP Basic). Pour tout autre site, il n’envoie rien et vous pose la question : connectez-vous vous-même et répondez **Yes** ou **No**.
 - **Utilisez le filtre au-dessus de la liste** pour ne voir que les identifiants jamais vérifiés, ceux qui ne fonctionnent pas ou les **doublons** : deux entrées pour le même site et le même identifiant, dont l’une est en général périmée.
 
 ![Repérez les identifiants qui ne fonctionnent plus](docs/en/checked.png)

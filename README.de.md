@@ -113,8 +113,8 @@ Mit einem KI-Agenten führt der Agent `fox import <Datei> --from chrome` (oder `
 
 Ein Tresor, der sich über Jahre füllt, sammelt Passwörter, die anderswo geändert wurden. Jeder Login zeigt, ob er geprüft wurde: **Works**, **Does not work** oder **Never checked**.
 
-- **Melden Sie sich wie gewohnt an**, öffnen Sie dann den Eintrag und klicken Sie auf **It worked** oder **It does not work**.
-- **Oder klicken Sie auf Test on the site.** FoxLocker nennt die Website, mit der es sich verbindet, und versucht genau eine Anmeldung. Das funktioniert nur bei Websites, deren Anmeldung FoxLocker kennt (heute: n8n und Websites mit HTTP-Basic-Authentifizierung). Bei jeder anderen Website sagt es das und sendet nichts.
+- **Öffnen Sie den Login und klicken Sie auf Test on the site.** FoxLocker nennt die Website, mit der es sich verbindet, versucht genau eine Anmeldung und trägt das Ergebnis im Eintrag ein.
+- **Das funktioniert bei Websites, deren Anmeldung FoxLocker kennt** (heute: n8n und Websites mit HTTP-Basic-Authentifizierung). Bei jeder anderen Website sendet es nichts und fragt stattdessen Sie: Melden Sie sich selbst an und antworten Sie mit **Yes** oder **No**.
 - **Nutzen Sie den Filter über der Liste**, um nur die nie geprüften Logins zu sehen, die nicht funktionierenden oder die **doppelten**: zwei Einträge für dieselbe Website und denselben Benutzernamen, von denen einer meist veraltet ist.
 
 ![Finden Sie die Logins, die nicht mehr funktionieren](docs/en/checked.png)

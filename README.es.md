@@ -113,8 +113,8 @@ Con un agente de IA, el agente ejecuta `fox import <archivo> --from chrome` (o `
 
 Una caja fuerte que se llena durante años acumula contraseñas que se cambiaron en otro sitio. Cada inicio de sesión muestra si fue comprobado: **Works**, **Does not work** o **Never checked**.
 
-- **Inicia sesión como siempre**, luego abre la entrada y haz clic en **It worked** o **It does not work**.
-- **O haz clic en Test on the site.** FoxLocker indica a qué sitio se va a conectar e intenta iniciar sesión una vez. Solo funciona con los sitios cuyo inicio de sesión FoxLocker conoce (hoy: n8n y los sitios con autenticación HTTP Basic). Para cualquier otro sitio lo dice y no envía nada.
+- **Abre el inicio de sesión y haz clic en Test on the site.** FoxLocker indica a qué sitio se va a conectar, intenta iniciar sesión una vez y anota el resultado en la entrada.
+- **Funciona con los sitios cuyo inicio de sesión FoxLocker conoce** (hoy: n8n y los sitios con autenticación HTTP Basic). Para cualquier otro sitio no envía nada y te pregunta a ti: inicia sesión por tu cuenta y responde **Yes** o **No**.
 - **Usa el filtro que está sobre la lista** para ver solo los inicios de sesión nunca comprobados, los que no funcionan o los **repetidos**: dos entradas para el mismo sitio y el mismo usuario, de las que una suele estar obsoleta.
 
 ![Encuentra los inicios de sesión que ya no funcionan](docs/en/checked.png)

@@ -111,8 +111,8 @@ Com um agente de IA, o agente roda `fox import <arquivo> --from chrome` (ou `bit
 
 Um cofre preenchido ao longo dos anos junta senhas que foram trocadas em outro lugar. Cada login mostra se foi conferido: **Funciona**, **Não funciona** ou **Nunca conferida**.
 
-- **Entre no site como sempre**, depois abra o item e clique em **Funcionou** ou **Não funciona**.
-- **Ou clique em Testar no site.** O FoxLocker diz em qual site vai conectar e tenta entrar uma vez. Isso só funciona nos sites cujo login o FoxLocker conhece (hoje: n8n e sites com autenticação HTTP Basic). Para qualquer outro site ele avisa e não envia nada.
+- **Abra o login e clique em Testar no site.** O FoxLocker diz em qual site vai conectar, tenta entrar uma vez e grava o resultado no item.
+- **Isso funciona nos sites cujo login o FoxLocker conhece** (hoje: n8n e sites com autenticação HTTP Basic). Para qualquer outro site ele não envia nada e pergunta a você: entre no site e responda **Sim** ou **Não**.
 - **Use o filtro acima da lista** para ver só os logins nunca conferidos, os que não funcionam ou os **repetidos**: dois itens para o mesmo site e o mesmo usuário, dos quais um costuma estar velho.
 
 ![Ache os logins que não funcionam mais](docs/pt/checked.png)

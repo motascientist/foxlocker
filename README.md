@@ -111,8 +111,8 @@ With an AI agent, the agent runs `fox import <file> --from chrome` (or `bitwarde
 
 A vault filled over the years collects passwords that were changed somewhere else. Each login shows whether it was checked: **Works**, **Does not work** or **Never checked**.
 
-- **Sign in as usual**, then open the entry and click **It worked** or **It does not work**.
-- **Or click Test on the site.** FoxLocker says which site it will connect to and tries to sign in once. This works only for sites whose sign-in FoxLocker knows (today: n8n, and sites behind HTTP Basic authentication). For any other site it says so and sends nothing.
+- **Open the login and click Test on the site.** FoxLocker says which site it will connect to, tries to sign in once and writes the result in the entry.
+- **That works for the sites whose sign-in FoxLocker knows** (today: n8n, and sites behind HTTP Basic authentication). For any other site it sends nothing and asks you instead: sign in yourself and answer **Yes** or **No**.
 - **Use the filter above the list** to see only the logins never checked, the ones that do not work, or the **repeated** ones: two entries for the same site and username, of which one is usually stale.
 
 ![Find the logins that no longer work](docs/en/checked.png)

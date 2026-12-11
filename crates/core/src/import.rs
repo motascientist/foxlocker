@@ -216,8 +216,8 @@ pub fn host_of(url: &str) -> String {
     }
     let rest = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
     let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    let host = host.rsplit('@').next().unwrap_or_default();
-    let host = host.split(':').next().unwrap_or_default().to_lowercase();
+    // The port stays: another port on the same machine is another service.
+    let host = host.rsplit('@').next().unwrap_or_default().to_lowercase();
     host.strip_prefix("www.").unwrap_or(&host).to_string()
 }
 
@@ -343,6 +343,7 @@ mod tests {
         let mail = &export.entries[0];
         assert_eq!((mail.title.as_str(), mail.user.as_str(), mail.password.as_str(), mail.note.as_str()), ("Mail", "ana@example.com", "p,a\"ss", "two\nlines"));
         assert_eq!(host_of(&mail.url), "mail.example.com");
+        assert_eq!(host_of("https://user@www.Example.com:8443/x?y"), "example.com:8443");
         assert!(host_of(&export.entries[1].url).starts_with("android://"));
     }
 

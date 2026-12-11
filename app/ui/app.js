@@ -554,7 +554,7 @@ const checkState = (i) => (i.checked || '').split(' ')[0];
 
 // Two logins for the same site and username: one of them is probably stale.
 // The passwords are not compared; the window does not have them.
-const siteOf = (url) => (url || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].split('@').pop().split(':')[0].replace(/^www\./, '');
+const siteOf = (url) => (url || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].split('@').pop().replace(/^www\./, '');
 let twinCache = { items: null, map: null };
 function twinsOf(i) {
   if (twinCache.items !== S.items) {
@@ -588,8 +588,14 @@ function checkBlock(i) {
   }
   const [state, when] = (i.checked || '').split(' ');
   const label = { ok: 'checkOk', '2fa': 'check2fa', bad: 'checkBad' }[state];
-  return `<div class="checkrow ${state || 'never'}"><span class="state">${icon(state === 'bad' ? 'x' : state ? 'check' : 'help', 15)} ${label ? esc(t(label, ago(when))) : t('checkNever')}</span>
-    <span class="acts">${i.url ? `<button class="btn" data-act="checkAsk">${t('checkTest')}</button>` : ''}<button class="btn" data-act="markChecked" data-result="ok">${t('checkWorked')}</button><button class="btn" data-act="markChecked" data-result="bad">${t('checkFailed')}</button></span></div>`;
+  const status = `<span class="state">${icon(state === 'bad' ? 'x' : state ? 'check' : 'help', 15)} ${label ? esc(t(label, ago(when))) : t('checkNever')}</span>`;
+  // One thing to do at a time: the test, or, for a site that cannot be tested here, one question.
+  if (S.manual === i.name || !i.url) {
+    return `<div class="checkrow ${state || 'never'}">${status}
+      <span class="acts"><span class="q">${t('checkManualAsk')}</span><button class="btn" data-act="markChecked" data-result="ok">${t('yes')}</button><button class="btn" data-act="markChecked" data-result="bad">${t('no')}</button></span></div>`;
+  }
+  return `<div class="checkrow ${state || 'never'}">${status}
+    <span class="acts"><button class="btn" data-act="checkAsk">${t('checkTest')}</button></span></div>`;
 }
 
 function kindFilter() {
@@ -1178,14 +1184,14 @@ const ACT = {
       said = t('checkResult')[e] || String(e);
     }
     S.checking = null;
+    // A site that cannot be tested here: the person is asked instead.
+    if (said === t('checkResult').unsupported) S.manual = name;
     await refresh();
     toast(said, { seconds: 7 });
   },
   async markChecked(el) {
-    const item = S.items.find((i) => i.name === S.selected);
-    // Pressing the mark it already has takes the mark away.
-    const result = checkState(item) === el.dataset.result ? '' : el.dataset.result;
-    await invoke('mark_checked', { name: S.selected, result });
+    await invoke('mark_checked', { name: S.selected, result: el.dataset.result });
+    S.manual = null;
     await refresh();
   },
   async importOnePassword(el) {
