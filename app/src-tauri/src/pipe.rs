@@ -78,6 +78,10 @@ async fn serve_one<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S
             let response = change(request, &mut read, &app, &shared).await;
             send(&mut write, &response).await;
         }
+        Ok(Request::ImportFile { path, keep_file }) => {
+            let response = import_file(path, keep_file, &mut read, &app, &shared).await;
+            send(&mut write, &response).await;
+        }
         Ok(request) => {
             send(&mut write, &answer(request, &app, &shared)).await;
         }
@@ -315,6 +319,49 @@ async fn ask_person<R: AsyncBufRead + Unpin + Send>(mut approval: Approval, read
         Some(Ok(_)) => Err("the request was denied in the FoxLocker window"),
         Some(Err(_)) => Err("nobody answered the request in the FoxLocker window"),
         None => Err("the request was withdrawn"),
+    }
+}
+
+/// Reads a password export and waits for the person to decide in the window.
+/// The caller learns the names of what entered, never a value.
+async fn import_file<R: AsyncBufRead + Unpin + Send>(path: String, keep_file: bool, read: &mut R, app: &AppHandle, shared: &Shared) -> Response {
+    let (reply, done) = tokio::sync::oneshot::channel::<Response>();
+    {
+        let mut inner = lock(shared);
+        if let Some(no) = gate(&inner) {
+            return no;
+        }
+        if let Err(code) = crate::importer::prepare(&mut inner, std::path::Path::new(&path), keep_file, Some(reply)) {
+            let message = match code.as_str() {
+                "unreadable" => "the file could not be read",
+                "encrypted_export" => "this export is encrypted: export it again from Bitwarden as .json or .csv without a password",
+                "unknown_format" => "this file is not a password export FoxLocker knows: Chrome, Edge, Brave, Firefox (.csv) or Bitwarden (.json, .csv)",
+                "empty" => "the file has no entry with a password",
+                other => other,
+            };
+            return refused("error", message);
+        }
+    }
+    bring_to_front(app);
+    let _ = app.emit("import", ());
+    let gone = async {
+        match read.fill_buf().await {
+            Ok(bytes) if !bytes.is_empty() => std::future::pending::<()>().await,
+            _ => {}
+        }
+    };
+    // Reading a long list takes a person longer than answering one request.
+    let answer = tokio::select! {
+        answer = tokio::time::timeout(Duration::from_secs(15 * 60), done) => answer.ok().and_then(Result::ok),
+        _ = gone => None,
+    };
+    match answer {
+        Some(response) => response,
+        None => {
+            crate::importer::cancel(&mut lock(shared), "withdrawn");
+            let _ = app.emit("import", ());
+            refused("denied", "nobody answered the import in the FoxLocker window")
+        }
     }
 }
 
@@ -601,7 +648,7 @@ fn answer(request: Request, app: &AppHandle, shared: &Shared) -> Response {
             vault: inner.path().map(|p| p.display().to_string()).unwrap_or_default(),
         },
 
-        Request::Run { .. } | Request::Set { .. } | Request::Remove { .. } | Request::Import { .. } => refused("error", "handled elsewhere"),
+        Request::Run { .. } | Request::Set { .. } | Request::Remove { .. } | Request::Import { .. } | Request::ImportFile { .. } => refused("error", "handled elsewhere"),
 
         Request::Check { name } => {
             if let Some(no) = gate(&inner) {

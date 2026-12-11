@@ -92,6 +92,21 @@ FoxLocker 会在 30 秒后清除已复制的密码，并在 5 分钟不使用后
 
 想整理条目，可以点击左栏的 **New folder**。想移动条目，点击 **Edit**，再选择另一个文件夹。
 
+## 从 Chrome 或 Bitwarden 导入密码
+
+别的应用已经保存的密码，不必再输入一遍。FoxLocker 可以读取那个应用导出的文件。
+
+1. **从另一个应用导出。** Chrome、Edge、Brave 或 Firefox：在浏览器的密码设置里选择 **导出密码**。Bitwarden：**工具 → 导出密码库**，格式选 `.json`，不要给文件设置密码。
+2. **在 FoxLocker 里打开 Settings → Import passwords**，点击 **Choose the exported file**。
+3. **查看列表。** 同一网站、同一用户名的多行会合并成一个条目。如果同一个账号带着不同的密码，文件里有日期时 FoxLocker 保留最新的那个，没有日期时请你选择。保险库里已有的条目保持不变。
+4. **点击 Import。** 没有被选中的密码不会丢失：它们保存在该条目的备注里。
+
+![从 Chrome 或 Bitwarden 导入密码](docs/en/import.png)
+
+导出的文件以明文保存你的密码。FoxLocker 在导入结束后会删除它，除非你取消勾选。改变主意了？只要之后没有做过其他改动，**Settings → Undo the last import** 可以全部撤销。
+
+配合 AI 智能体使用时，由智能体运行 `fox import <文件> --from chrome`（或 `bitwarden`）。同一个列表会在 FoxLocker 里打开，等你确认，智能体只知道导入了哪些条目的名称。
+
 ## 把副本放在安全的地方
 
 你的保险库只是一个文件。如果电脑坏了而这个文件没有副本，密码就找不回来了。请选择下面一种方式：

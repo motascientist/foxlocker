@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod github;
+mod importer;
 mod pipe;
 
 use std::collections::BTreeMap;
@@ -56,6 +57,10 @@ pub struct Inner {
     pub sync: github::SyncView,
     /// Requests from `fox run` waiting for the person at the screen.
     pub approvals: std::collections::HashMap<u64, Approval>,
+    /// A password export that was read and waits for the person's decision.
+    pub import: Option<importer::Pending>,
+    /// What the last import added, while it can still be taken back.
+    pub import_undo: Option<importer::Undo>,
     pub approval_seq: u64,
 }
 
@@ -483,6 +488,9 @@ fn lock_vault(state: State<Shared>) {
     let mut inner = lock(&state);
     inner.key = None;
     inner.review = None;
+    // An export waiting in memory holds passwords: it goes with the key.
+    importer::cancel(&mut inner, "the vault was locked");
+    inner.import_undo = None;
 }
 
 #[tauri::command]
@@ -1218,6 +1226,13 @@ fn main() {
             github::sync_now,
             github::github_connect,
             open_url,
+            importer::pick_import_file,
+            importer::import_open,
+            importer::import_pending,
+            importer::import_cancel,
+            importer::import_apply,
+            importer::import_undoable,
+            importer::import_undo,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FoxLocker");

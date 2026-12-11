@@ -92,6 +92,21 @@ FoxLocker löscht das kopierte Passwort nach 30 Sekunden und sperrt sich nach 5 
 
 Zum Ordnen klicken Sie in der linken Spalte auf **New folder**. Um einen Eintrag zu verschieben, klicken Sie auf **Edit** und wählen einen anderen Ordner.
 
+## Passwörter aus Chrome oder Bitwarden übernehmen
+
+Was eine andere App schon aufbewahrt, müssen Sie nicht noch einmal eintippen. FoxLocker liest die Datei, die diese App exportiert.
+
+1. **Exportieren Sie aus der anderen App.** Chrome, Edge, Brave oder Firefox: in den Passwort-Einstellungen des Browsers **Passwörter exportieren** wählen. Bitwarden: **Werkzeuge → Tresor exportieren**, Format `.json`, ohne Passwort für die Datei.
+2. **Öffnen Sie in FoxLocker Settings → Import passwords** und klicken Sie auf **Choose the exported file**.
+3. **Lesen Sie die Liste.** Zeilen für dieselbe Website und denselben Benutzernamen werden zu einem Eintrag. Kam dasselbe Konto mit verschiedenen Passwörtern, behält FoxLocker das neueste, wenn die Datei die Daten nennt, und bittet Sie um die Wahl, wenn nicht. Was der Tresor schon enthält, bleibt unverändert.
+4. **Klicken Sie auf Import.** Die nicht gewählten Passwörter gehen nicht verloren: Sie stehen in der Notiz des Eintrags.
+
+![Passwörter aus Chrome oder Bitwarden übernehmen](docs/en/import.png)
+
+Die exportierte Datei enthält Ihre Passwörter im Klartext. FoxLocker löscht sie am Ende, sofern Sie das Häkchen nicht entfernen. Anders überlegt? **Settings → Undo the last import** nimmt alles zurück, solange seitdem nichts anderes geändert wurde.
+
+Mit einem KI-Agenten führt der Agent `fox import <Datei> --from chrome` (oder `bitwarden`) aus. Dieselbe Liste öffnet sich in FoxLocker zur Bestätigung durch Sie, und der Agent erfährt nur die Namen dessen, was aufgenommen wurde.
+
 ## Eine Kopie an einem sicheren Ort aufbewahren
 
 Ihr Tresor ist eine einzige Datei. Geht der Computer kaputt und es gibt keine Kopie dieser Datei, sind die Passwörter verloren. Wählen Sie einen dieser Wege:

@@ -43,6 +43,11 @@ pub enum Request {
     /// Seal a list of entries. With `replace`, the ones that exist are
     /// replaced (after the person agrees); without, they are left alone.
     Import { entries: Vec<Imported>, group: String, kind: String, replace: bool },
+    /// Read the password export of a browser or of Bitwarden at `path` and
+    /// show the person what would enter. The app reads the file: its values
+    /// never pass through the caller. Answered with `Imported` once the
+    /// person has decided in the window.
+    ImportFile { path: String, keep_file: bool },
 }
 
 /// The value of an entry made by `fox set`. A generated one is made in the
@@ -82,6 +87,9 @@ pub enum Response {
     Asked,
     /// What a `Set`, `Remove` or `Import` did, by entry name.
     Changed { added: Vec<String>, replaced: Vec<String>, removed: Vec<String>, kept: Vec<String> },
+    /// What an `ImportFile` did: the names of the new entries, how many lines
+    /// were left out, and whether the export was deleted afterwards.
+    Imported { added: Vec<String>, left_out: usize, file_deleted: bool },
     /// `code`: locked | agent_off | review | not_found | denied | error
     Refused { code: String, message: String },
 }

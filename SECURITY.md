@@ -91,6 +91,15 @@ Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_P
 - What the Rust side holds only for a moment is overwritten when it is done with it: the passphrase and the recovery words as typed, a value or a note opened to be copied, sealed again or handed to a program, a generated value, and the app's copy of what a program received. This shortens how long a secret can be found in a memory dump or a crash report. It does not reach the copies other code makes: the window (a passphrase typed, a value shown), the channel between the window and the Rust side, the clipboard, the encryption library's own working memory, and the environment of a program that was started.
 - Malware running as the user while the vault is unlocked can read it. No password manager changes this.
 
+## Importing from another app
+
+- The export of a browser or of Bitwarden is a file with every password in clear. It is the weakest moment of moving to any password manager: until it is deleted, anything that can read the person's files can read it.
+- The app reads the file, not the `fox` command and not the webview. The window is given titles, usernames, sites, dates and lengths; the `fox` command is given the names of the entries that were made.
+- What was read waits in the app's memory until the person imports or cancels, and is dropped when the vault locks.
+- Importing only adds. An entry the vault already has for the same site and username is left alone, whatever the window sends.
+- The export is deleted when the import ends, unless the person asks to keep it. Deleting removes the file; it does not overwrite the disk blocks it used, which no program can promise on an SSD.
+- Passwords that lost to the chosen one are kept in the entry's note, which is sealed with the value.
+
 ## Git sync
 
 Optional. The app runs the machine's `git` against one private repository.

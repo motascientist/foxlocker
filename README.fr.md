@@ -92,6 +92,21 @@ FoxLocker efface le mot de passe copié après 30 secondes et se verrouille tout
 
 Pour ranger, cliquez sur **New folder** dans la colonne de gauche. Pour déplacer une entrée, cliquez sur **Edit** et choisissez un autre dossier.
 
+## Récupérez vos mots de passe depuis Chrome ou Bitwarden
+
+Inutile de retaper ce qu’une autre application conserve déjà. FoxLocker lit le fichier que cette application exporte.
+
+1. **Exportez depuis l’autre application.** Chrome, Edge, Brave ou Firefox : dans les paramètres des mots de passe du navigateur, choisissez **Exporter les mots de passe**. Bitwarden : **Outils → Exporter le coffre**, format `.json`, sans mot de passe sur le fichier.
+2. **Dans FoxLocker, ouvrez Settings → Import passwords** et cliquez sur **Choose the exported file**.
+3. **Lisez la liste.** Les lignes du même site et du même identifiant deviennent une seule entrée. Si le même compte arrive avec des mots de passe différents, FoxLocker garde le plus récent lorsque le fichier indique les dates, et vous demande de choisir lorsqu’il ne les indique pas. Ce que le coffre contient déjà reste tel quel.
+4. **Cliquez sur Import.** Les mots de passe non retenus ne sont pas perdus : ils restent dans la note de l’entrée.
+
+![Récupérez vos mots de passe depuis Chrome ou Bitwarden](docs/en/import.png)
+
+Le fichier exporté contient vos mots de passe en clair. FoxLocker le supprime à la fin, sauf si vous décochez la case. Vous avez changé d’avis ? **Settings → Undo the last import** annule tout, tant que rien d’autre n’a été modifié.
+
+Avec un agent IA, l’agent lance `fox import <fichier> --from chrome` (ou `bitwarden`). La même liste s’ouvre dans FoxLocker pour que vous la confirmiez, et l’agent n’apprend que les noms de ce qui est entré.
+
 ## Gardez une copie en lieu sûr
 
 Votre coffre est un fichier. Si l’ordinateur tombe en panne et qu’il n’existe aucune copie de ce fichier, les mots de passe sont perdus. Choisissez l’une de ces solutions :

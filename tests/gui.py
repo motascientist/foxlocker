@@ -230,6 +230,8 @@ try:
             always = page.locator("#approve-root [data-decision=always]").count()
             page.click(f"#approve-root [data-decision={decision}]")
             out, err = proc.communicate(timeout=40)
+            # The next request must not read this one's window while it closes.
+            until(lambda: page.locator("#approve-root .dialog").count() == 0)
             return proc.returncode, out, err, shown, always
 
         # Replacing or deleting an entry from the terminal is asked here, every time.
@@ -310,6 +312,77 @@ try:
         page.click("[data-act=deleteFolder]")
         check("deleting a folder keeps its entries", until(lambda: "Journal" not in read_vault()) and until(lambda: page.locator(".row[data-name=DAY_ONE]").count() == 1))
         check("the toggle for values that are not secrets is gone", page.locator("[data-act=toggleSecret]").count() == 0)
+
+        # Passwords exported by a browser come in through the fox command: the app reads the file, the window decides.
+        chrome = tmp / "Chrome Passwords.csv"
+        chrome_text = ("name,url,username,password,note\n"
+                       "Shop,https://shop.example.com/login,ana,first-pass,\n"
+                       "Shop,https://www.shop.example.com,Ana,first-pass,\n"
+                       "Shop,http://shop.example.com,ana,second-pass-9,\n"
+                       'Bank,https://bank.example.com,ana,"bank,pass""1",kept note\n'
+                       "Empty,https://empty.example.com,ana,,\n")
+        chrome.write_text(chrome_text, encoding="utf-8")
+        def fox_import(*args):
+            return subprocess.Popen([str(BIN / "fox.exe"), "import", *args], env=fox_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = fox_import(str(chrome), "--from", "chrome")
+        page.wait_for_selector("#sheet-root .implist", timeout=15000)
+        shown = page.inner_text("#sheet-root")
+        check("an export sent by the fox command is shown before anything is saved", "Chrome Passwords.csv" in shown and "Sent by the fox command" in shown and "SHOP=" not in read_vault(), shown)
+        check("the same site and username is one line, and what was left out is said", page.locator("#sheet-root .imp").count() == 2 and "1 repeated line joined" in shown and "1 with no password" in shown, shown)
+        check("no password reaches the window", "first-pass" not in page.content() and "second-pass" not in page.content() and "bank,pass" not in page.content())
+        check("two passwords with no date wait for the person to choose", "Choose the password of 1 entry" in shown and page.locator("[data-act=importApply]").is_disabled(), shown)
+        page.select_option("#sheet-root select[data-i='0']", "1")
+        check("choosing one lets the import go", until(lambda: page.locator("[data-act=importApply]").is_enabled()) and "Import 2" in page.inner_text("#sheet-root"))
+        page.click("[data-act=importApply]")
+        out, err = proc.communicate(timeout=40)
+        check("the command is told the names, never a value", proc.returncode == 0 and "added (2): SHOP, BANK" in out and "pass" not in out.replace("passwords", ""), out + err)
+        text = read_vault()
+        check("the entries are sealed in the vault", "SHOP=sealed:" in text and "BANK=sealed:" in text and "first-pass" not in text and "bank,pass" not in text)
+        check("and the export, which held them in clear, is deleted", not chrome.exists() and "export file was deleted" in out, out)
+        page.wait_for_selector(".row[data-name=SHOP]", timeout=15000)
+        page.click(".row[data-name=SHOP]")
+        page.click("#detail [data-act=reveal]")
+        check("the chosen password is the entry's, and the other one is kept in its note", until(lambda: "second-pass-9" in page.inner_text("#detail") and "Other passwords found in the import" in page.inner_text("#detail") and "first-pass" in page.inner_text("#detail")), page.inner_text("#detail"))
+        page.click(".row[data-name=BANK]")
+        page.click("#detail [data-act=reveal]")
+        check("a password with a comma and a quote arrives whole, with its note", until(lambda: 'bank,pass"1' in page.inner_text("#detail") and "kept note" in page.inner_text("#detail")), page.inner_text("#detail"))
+
+        page.click("[data-act=settings]")
+        page.wait_for_selector("[data-act=importUndo]", timeout=15000)
+        page.click("[data-act=importUndo]")
+        check("the import can be taken back whole", until(lambda: "SHOP=" not in read_vault() and "BANK=" not in read_vault() and "DNS_API=sealed:" in read_vault()))
+        page.click("#sheet-root [data-act=closeSheet]")
+
+        # Bitwarden's own format says when each password changed: the newest is taken without asking.
+        bitwarden = tmp / "bitwarden_export.json"
+        bitwarden.write_text(json.dumps({"encrypted": False, "folders": [{"id": "f1", "name": "Imported"}], "items": [
+            {"type": 1, "name": "Shop", "folderId": "f1", "revisionDate": "2024-01-05T10:00:00.000Z", "login": {"username": "ana", "password": "bw-old-pass", "uris": [{"uri": "https://shop.example.com"}]}},
+            {"type": 1, "name": "Shop", "folderId": "f1", "revisionDate": "2025-06-07T10:00:00.000Z", "login": {"username": "ana", "password": "bw-new-pass", "uris": [{"uri": "https://shop.example.com"}]}},
+            {"type": 3, "name": "A card", "card": {}}]}), encoding="utf-8")
+        proc = fox_import(str(bitwarden), "--from", "bitwarden", "--keep-file")
+        page.wait_for_selector("#sheet-root .implist", timeout=15000)
+        shown = page.inner_text("#sheet-root")
+        check("dated passwords need no choice: the newest is marked", "Bitwarden" in shown and "2025-06-07" in shown and "newest" in shown and "1 that is not a login" in shown and page.locator("[data-act=importApply]").is_enabled(), shown)
+        page.click("[data-act=importApply]")
+        out, err = proc.communicate(timeout=40)
+        check("asked to keep the file, the command says it is still there", proc.returncode == 0 and "added (1): SHOP" in out and "still on disk" in out and bitwarden.exists(), out + err)
+        check("the entry carries the date and the folder of the export", "## Imported" in read_vault() and "2025-06-07T10:00:00Z" in read_vault(), read_vault()[-600:])
+
+        # Importing only adds: what the vault already has for a site and username is left alone.
+        chrome.write_text(chrome_text, encoding="utf-8")
+        before = read_vault()
+        proc = fox_import(str(chrome), "--from", "chrome")
+        page.wait_for_selector("#sheet-root .implist", timeout=15000)
+        shown = page.inner_text("#sheet-root")
+        check("an entry the vault already has is shown as such and cannot be ticked", "Already in the vault" in shown and page.locator("#sheet-root .imp input[type=checkbox]").first.is_disabled(), shown)
+        page.click("#sheet-root .sheet-foot [data-act=closeSheet]")
+        out, err = proc.communicate(timeout=40)
+        check("cancelling in the window tells the command and changes nothing", proc.returncode != 0 and "cancelled" in err and read_vault() == before and chrome.exists(), out + err)
+        chrome.unlink()
+        junk = tmp / "notes.csv"
+        junk.write_text("a,b,c\n1,2,3\n", encoding="utf-8")
+        refused = subprocess.run([str(BIN / "fox.exe"), "import", str(junk), "--from", "chrome"], env=fox_env, capture_output=True, text=True, timeout=30)
+        check("a file that is not a password export is refused with the reason", refused.returncode != 0 and "not a password export" in refused.stderr and page.locator("#sheet-root .implist").count() == 0, refused.stderr)
 
         page.click("[data-act=settings]")
         page.click("[data-act=showRecoveryAsk]")

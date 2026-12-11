@@ -40,7 +40,20 @@ Replacing or deleting an entry that exists (`fox set` on it, `fox import --repla
 
 With the app closed or locked, only new entries can be added. They wait for the person to confirm them at the next unlock; until then `fox run` is refused. Replacing and deleting are refused: ask the person to open the app.
 
+## Bring passwords in from another app
+
+```
+fox import "C:\path\Chrome Passwords.csv" --from chrome      # also: edge, brave, firefox
+fox import bitwarden_export.json --from bitwarden
+```
+
+The person exports the file from the other app and tells you where it is. Do not open, read or copy that file: it holds every password in clear. Pass its path to `fox import --from`; the FoxLocker app reads it and shows the person the list of what would enter. The command waits while they review it, then prints the names of the new entries. The export is deleted afterwards unless you pass `--keep-file`.
+
+Entries the vault already has for the same site and username are left alone. If the person cancels, stop and say so.
+
 ## Do not
+
+- Do not read a password export yourself to "check" it. `fox import --from` is the only thing that touches it.
 
 - Do not write commands whose purpose is to display a value (`fox run -- env`, `printenv`, `echo $NAME`).
 - Do not copy values into files, commit messages, logs or chat.

@@ -10,6 +10,7 @@
 //! its own wrapped copy, and a new device is set up with the recovery words.
 
 pub mod config;
+pub mod import;
 pub mod ipc;
 pub mod lock;
 pub mod seal;

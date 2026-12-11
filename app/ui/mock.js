@@ -35,9 +35,23 @@ const MOCK = (() => {
   const pool = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
 
   const api = {
-    boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, review: false, first_seal: false, can_restore: true, synced_elsewhere: false, config, version: '0.2.1', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
+    boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, review: false, first_seal: false, can_restore: true, synced_elsewhere: false, config, version: '0.3.0', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
     note_of: ({ name }) => items.find((i) => i.name === name)?.note || '',
     use_synced_vault: () => api.boot(),
+    import_open: () => ({ file: 'passwords.csv', format: 'browser', by_command: false, keep_file: false, no_password: 2, other_kinds: 0, groups: [
+      { title: 'Personal mail', user: 'ana.ribeiro@postbox.example', host: 'postbox.example', folder: '', exists: true, decided: true, repeats: 0, candidates: [{ date: '', length: 18 }] },
+      { title: 'Streaming', user: 'ana.ribeiro@postbox.example', host: 'stream.example', folder: '', exists: false, decided: true, repeats: 2, candidates: [{ date: '', length: 16 }] },
+      { title: 'Online shop', user: 'ana', host: 'shop.example', folder: '', exists: false, decided: false, repeats: 1, candidates: [{ date: '', length: 12 }, { date: '', length: 9 }, { date: '', length: 14 }] },
+      { title: 'Airline', user: 'ana.ribeiro@postbox.example', host: 'fly.example', folder: '', exists: false, decided: true, repeats: 0, candidates: [{ date: '2026-09-14', length: 20 }, { date: '2024-02-03', length: 10 }] },
+      { title: 'Power company', user: '10293847', host: 'power.example', folder: '', exists: false, decided: true, repeats: 0, candidates: [{ date: '', length: 11 }] },
+      { title: 'Library', user: 'ana.r', host: 'library.example', folder: '', exists: false, decided: true, repeats: 0, candidates: [{ date: '', length: 8 }] },
+    ] }),
+    import_pending: () => null,
+    import_cancel: () => {},
+    import_apply: () => ({ added: 4, left_out: 2, file_deleted: true, file_kept: false }),
+    import_undoable: () => 0,
+    import_undo: () => 4,
+    pick_import_file: () => 'passwords.csv',
     pending_approvals: () => (new URLSearchParams(location.search).get('sheet') === 'approve' ? [{ id: 1, kind: 'run', command: 'python scripts/sync_invoices.py --month 2026-12', program: 'C:\\Python313\\python.exe', cwd: 'D:\\work\\invoices', names: ['PAYMENTS_SECRET_KEY', 'DATABASE_URL'], env: [] }] : []),
     answer_approval: () => {},
     forget_allowed: () => {},

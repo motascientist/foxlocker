@@ -90,6 +90,21 @@ O FoxLocker apaga a senha copiada depois de 30 segundos e se tranca sozinho depo
 
 Para organizar, clique em **Nova pasta** na coluna da esquerda. Para mover um item, clique em **Editar** e escolha outra pasta.
 
+## Traga suas senhas do Chrome ou do Bitwarden
+
+Você não precisa digitar de novo o que outro aplicativo já guarda. O FoxLocker lê o arquivo que esse aplicativo exporta.
+
+1. **Exporte do outro aplicativo.** Chrome, Edge, Brave ou Firefox: nas configurações de senhas do navegador, escolha **Exportar senhas**. Bitwarden: **Ferramentas → Exportar cofre**, formato `.json`, sem senha no arquivo.
+2. **No FoxLocker, abra Ajustes → Importar senhas** e clique em **Escolher o arquivo exportado**.
+3. **Leia a lista.** Linhas do mesmo site e do mesmo usuário viram um item só. Se a mesma conta veio com senhas diferentes, o FoxLocker fica com a mais recente quando o arquivo traz as datas, e pede para você escolher quando não traz. O que o cofre já tem fica como está.
+4. **Clique em Importar.** As senhas que não foram escolhidas não se perdem: ficam na nota do item.
+
+![Traga suas senhas do Chrome ou do Bitwarden](docs/pt/import.png)
+
+O arquivo exportado guarda suas senhas em texto aberto. O FoxLocker apaga esse arquivo ao terminar, a não ser que você desmarque. Mudou de ideia? **Ajustes → Desfazer a última importação** volta tudo atrás, enquanto nada mais tiver sido alterado.
+
+Com um agente de IA, o agente roda `fox import <arquivo> --from chrome` (ou `bitwarden`). A mesma lista abre no FoxLocker para você confirmar, e o agente fica sabendo só os nomes do que entrou.
+
 ## Guarde uma cópia em lugar seguro
 
 O seu cofre é um arquivo. Se o computador quebrar e não houver cópia desse arquivo, as senhas se perdem. Escolha um destes caminhos:

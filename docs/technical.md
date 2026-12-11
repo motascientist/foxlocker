@@ -41,6 +41,7 @@ fox set API_KEY --generate      create a random value (works locked); replacing 
 fox rm API_KEY                  delete an entry, after the person allows it in the app
 fox set API_KEY                 open the app so a person types the value
 fox import .env --group API     seal every KEY=VALUE of a dotenv file
+fox import passwords.csv --from chrome   bring in a browser or Bitwarden export; the app reads it and the person confirms
 fox check API_KEY               filled? length and date
 fox status                      app running, unlocked, agent access on
 ```

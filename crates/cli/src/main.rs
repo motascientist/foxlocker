@@ -84,6 +84,14 @@ enum Cmd {
         /// Do not turn the comments above each entry into its note
         #[arg(long)]
         no_notes: bool,
+        /// The file is the password export of another app: chrome, edge,
+        /// brave, firefox or bitwarden. The FoxLocker app reads it and shows
+        /// what would enter; this command never sees the passwords.
+        #[arg(long, value_name = "APP")]
+        from: Option<String>,
+        /// With --from: leave the export on disk afterwards (it is deleted by default)
+        #[arg(long)]
+        keep_file: bool,
     },
     /// Is the entry filled? Shows length and date, never the value
     Check { name: String },
@@ -177,7 +185,32 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
         }
 
-        Cmd::Import { file, group, kind, replace, no_notes } => {
+        Cmd::Import { file, from: Some(source), keep_file, .. } => {
+            const KNOWN: [&str; 5] = ["chrome", "edge", "brave", "firefox", "bitwarden"];
+            if !KNOWN.contains(&source.to_lowercase().as_str()) {
+                return Err(format!("--from takes one of: {}", KNOWN.join(", ")));
+            }
+            // The app reads the file itself: it needs the whole path.
+            let full = std::fs::canonicalize(file).map_err(|e| format!("{}: {e}", file.display()))?;
+            let path = full.display().to_string();
+            let path = path.strip_prefix(r"\\?\").unwrap_or(&path).to_string();
+            eprintln!("waiting for you to review the import in the FoxLocker window...");
+            match ask(&Request::ImportFile { path, keep_file: *keep_file })? {
+                Response::Imported { added, left_out, file_deleted } => {
+                    println!("added ({}): {}", added.len(), added.join(", "));
+                    if left_out > 0 {
+                        println!("left out ({left_out}): already in the vault, or unticked in the window");
+                    }
+                    if file_deleted {
+                        println!("the export file was deleted");
+                    } else {
+                        println!("the export file is still on disk, with the passwords in clear: {}", file.display());
+                    }
+                }
+                other => return Err(refusal(other)),
+            }
+        }
+        Cmd::Import { file, group, kind, replace, no_notes, .. } => {
             let path = vault_path(&cli)?;
             let bytes = foxlocker_core::Zeroizing::new(std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?);
             let (pairs, mut unreadable) = parse_dotenv(&String::from_utf8_lossy(&bytes));

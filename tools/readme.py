@@ -92,6 +92,21 @@ TEMPLATE = """# FoxLocker
 
 {d_folders}
 
+## {h_import}
+
+{i_intro}
+
+1. {i1}
+2. {i2}
+3. {i3}
+4. {i4}
+
+![{h_import}](docs/{shots}/import.png)
+
+{i_note}
+
+{i_agent}
+
 ## {h_backup}
 
 {b_intro}

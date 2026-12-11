@@ -90,6 +90,21 @@ FoxLocker clears the copied password after 30 seconds and locks itself after 5 m
 
 To keep things tidy, click **New folder** in the left column. To move an entry, click **Edit** and pick another folder.
 
+## Bring your passwords from Chrome or Bitwarden
+
+You do not have to type again what another app already keeps. FoxLocker reads the file that app exports.
+
+1. **Export from the other app.** Chrome, Edge, Brave or Firefox: in the browser's password settings, choose **Export passwords**. Bitwarden: **Tools → Export vault**, format `.json`, with no password on the file.
+2. **In FoxLocker, open Settings → Import passwords** and click **Choose the exported file**.
+3. **Read the list.** Lines for the same site and username become one entry. If the same account came with different passwords, FoxLocker keeps the newest when the file says the dates, and asks you to choose when it does not. What the vault already has is left as it is.
+4. **Click Import.** The passwords that were not chosen are not lost: they stay in the note of the entry.
+
+![Bring your passwords from Chrome or Bitwarden](docs/en/import.png)
+
+The exported file holds your passwords in clear text. FoxLocker deletes it when it finishes, unless you untick that. Changed your mind? **Settings → Undo the last import** takes everything back, as long as nothing else was changed since.
+
+With an AI agent, the agent runs `fox import <file> --from chrome` (or `bitwarden`). The same list opens in FoxLocker for you to confirm, and the agent learns only the names of what entered.
+
 ## Keep a copy somewhere safe
 
 Your vault is one file. If the computer breaks and there is no copy of that file, the passwords are gone. Choose one of these:

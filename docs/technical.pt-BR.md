@@ -41,6 +41,7 @@ fox set API_KEY --generate      cria um valor aleatório (funciona trancado); tr
 fox rm API_KEY                  apaga um item, depois que a pessoa permite no aplicativo
 fox set API_KEY                 abre o aplicativo para uma pessoa digitar o valor
 fox import .env --group API     cifra cada NOME=VALOR de um arquivo dotenv
+fox import senhas.csv --from chrome   traz a exportação de um navegador ou do Bitwarden; o aplicativo lê e a pessoa confirma
 fox check API_KEY               preenchido? tamanho e data
 fox status                      aplicativo aberto, destrancado, acesso do agente
 ```

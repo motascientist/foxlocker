@@ -696,8 +696,76 @@ function openSheet(kind, title, body, foot = '') {
   $sheet.querySelector('[autofocus]')?.focus();
 }
 function closeSheet() {
+  // An export left unanswered does not stay in memory.
+  if (S.sheet === 'import' && I.plan) { I.plan = null; invoke('import_cancel'); }
   S.sheet = null;
   $sheet.innerHTML = '';
+}
+
+// ---- importing passwords from another app ---------------------------------
+// The window knows titles, usernames, sites, dates and lengths. The passwords
+// stay in the app's memory until the person decides.
+const I = { plan: null, picks: [] };
+const NEEDS_CHOICE = -2, LEFT_OUT = -1;
+
+function openImport(plan) {
+  I.plan = plan;
+  I.picks = plan.groups.map((g) => (g.exists ? LEFT_OUT : g.decided ? 0 : NEEDS_CHOICE));
+  I.keep = plan.keep_file;
+  renderImport();
+}
+
+function renderImport() {
+  const p = I.plan;
+  const count = (test) => I.picks.filter(test).length;
+  const entering = count((x) => x >= 0), choosing = count((x) => x === NEEDS_CHOICE);
+  const existing = p.groups.filter((g) => g.exists).length;
+  const repeats = p.groups.reduce((sum, g) => sum + g.repeats, 0);
+  const facts = [
+    existing ? t('importExisting', existing) : '',
+    repeats ? t('importRepeats', repeats) : '',
+    p.no_password ? t('importNoPassword', p.no_password) : '',
+    p.other_kinds ? t('importOtherKinds', p.other_kinds) : '',
+  ].filter(Boolean);
+  const option = (c, n, g) => `<option value="${n}">${c.date || t('importNoDate')} · ${t('importChars', c.length)}${n === 0 && g.decided ? ` · ${t('importNewest')}` : ''}</option>`;
+  const rows = p.groups.map((g, i) => {
+    const pick = I.picks[i];
+    const where = [g.user, g.host].filter(Boolean).map(esc).join(' · ');
+    const choice = g.exists
+      ? `<span class="chip">${t('importInVault')}</span>`
+      : g.candidates.length > 1
+        ? `<select class="input slim${pick === NEEDS_CHOICE ? ' ask' : ''}" data-in="importChoice" data-i="${i}" aria-label="${t('importWhich')}">
+            ${g.decided ? '' : `<option value="${NEEDS_CHOICE}">${t('importWhich', g.candidates.length)}</option>`}
+            ${g.candidates.map((c, n) => option(c, n, g)).join('')}</select>`
+        : '';
+    return `<div class="imp${pick === LEFT_OUT ? ' out' : ''}" data-i="${i}">
+      <input type="checkbox" data-in="importTick" data-i="${i}" ${pick !== LEFT_OUT ? 'checked' : ''} ${g.exists ? 'disabled' : ''} aria-label="${esc(g.title)}">
+      <div class="txt"><div class="t">${esc(g.title)}</div><div class="s">${where}</div></div>${choice}</div>`;
+  }).join('');
+  const body = `<div class="hint">${esc(t('importFrom', p.file, t('importFormats')[p.format]))}${p.by_command ? ` ${t('importByCommand')}` : ''}</div>
+    ${facts.length ? `<div class="hint">${facts.join(' ')}</div>` : ''}
+    <div class="implist">${rows}</div>
+    <label class="check"><input type="checkbox" data-in="importKeep" ${I.keep ? '' : 'checked'}> ${t('importDelete')}</label>
+    <div class="error" id="imperr">${choosing ? t('importChoose', choosing) : ''}</div>`;
+  const scroll = $sheet.querySelector('.sheet-body')?.scrollTop || 0;
+  openSheet('import', t('importTitle'), body, `<button class="btn" data-act="closeSheet">${t('cancel')}</button><button class="btn primary" data-act="importApply" ${entering && !choosing ? '' : 'disabled'}>${t('importGo', entering)}</button>`);
+  for (const sel of $sheet.querySelectorAll('select[data-in=importChoice]')) sel.value = String(I.picks[sel.dataset.i] >= 0 ? I.picks[sel.dataset.i] : I.plan.groups[sel.dataset.i].decided ? 0 : NEEDS_CHOICE);
+  $sheet.querySelector('.sheet-body').scrollTop = scroll;
+}
+
+// The `fox` command brought an export, or took one back.
+async function checkImport() {
+  if (S.boot?.stage !== 'unlocked') return;
+  const plan = await invoke('import_pending');
+  if (plan) openImport(plan);
+  else if (S.sheet === 'import') { I.plan = null; closeSheet(); }
+}
+
+async function showImportUndo() {
+  const zone = document.getElementById('importundo');
+  if (!zone) return;
+  const n = await invoke('import_undoable');
+  zone.innerHTML = n ? `<button class="btn" data-act="importUndo">${t('importUndo', n)}</button>` : '';
 }
 
 const E = {};
@@ -822,6 +890,10 @@ function openSettings(extra = '') {
     <div class="section-title">${t('vaultFile')}</div>
     <div class="path">${esc(S.boot.vault_path)}</div>
     <div class="input-row"><button class="btn" data-act="openExisting">${t('openAnother')}</button></div>
+    <div class="section-title">${t('importTitle')}</div>
+    <div class="hint">${t('importBody')}</div>
+    <div class="input-row"><button class="btn" data-act="importPick">${icon('download', 15)} ${t('importPick')}</button><span id="importundo"></span></div>
+    <div class="error" id="imppickerr"></div>
     <div class="section-title">${t('ghTitle')}</div>
     ${S.boot.sync.enabled
       ? `<div class="setrow"><span class="mono">${esc(S.boot.sync.repo)}</span><span class="hint">${syncLabel()}</span></div>
@@ -1028,7 +1100,41 @@ const ACT = {
     if (S.sheet === 'settings') openSettings();
   },
   activity: openActivity,
-  settings: () => openSettings(),
+  settings: () => { openSettings(); showImportUndo(); },
+  async importPick() {
+    const path = await invoke('pick_import_file');
+    if (!path) return;
+    try {
+      openImport(await invoke('import_open', { path }));
+    } catch (e) {
+      const err = document.getElementById('imppickerr');
+      if (err) err.textContent = t('importErr')[e] || String(e);
+    }
+  },
+  async importApply(el) {
+    el.disabled = true;
+    try {
+      const done = await invoke('import_apply', { decision: { picks: I.picks, delete_file: !I.keep, earlier_label: t('importEarlier') } });
+      I.plan = null;
+      closeSheet();
+      await refresh();
+      const text = t('importDone', done.added) + (done.file_deleted ? ` ${t('importFileGone')}` : done.file_kept ? ` ${t('importFileKept')}` : '');
+      toast(text, { seconds: done.file_kept ? 12 : 8, action: done.added ? { label: t('undo'), run: () => ACT.importUndo() } : undefined });
+    } catch (e) {
+      document.getElementById('imperr').textContent = t('importErr')[e] || String(e);
+      el.disabled = false;
+    }
+  },
+  async importUndo() {
+    try {
+      const n = await invoke('import_undo');
+      await refresh();
+      if (S.sheet === 'settings') showImportUndo();
+      toast(t('importUndone', n), { seconds: 4 });
+    } catch (e) {
+      toast(t('importErr')[e] || String(e), { seconds: 5 });
+    }
+  },
   lock: doLock,
   async pref(el) {
     const raw = el.dataset.value;
@@ -1152,6 +1258,13 @@ document.addEventListener('input', async (ev) => {
 
 document.addEventListener('change', async (ev) => {
   if (ev.target.dataset.in === 'pref') await savePrefs({ [ev.target.dataset.key]: Number.isNaN(Number(ev.target.value)) ? ev.target.value : Number(ev.target.value) });
+  if (ev.target.dataset.in === 'importTick') {
+    const i = Number(ev.target.dataset.i);
+    I.picks[i] = !ev.target.checked ? LEFT_OUT : I.plan.groups[i].decided ? 0 : NEEDS_CHOICE;
+    renderImport();
+  }
+  if (ev.target.dataset.in === 'importChoice') { I.picks[Number(ev.target.dataset.i)] = Number(ev.target.value); renderImport(); }
+  if (ev.target.dataset.in === 'importKeep') I.keep = !ev.target.checked;
   if (ev.target.dataset.in === 'kindfilter') { S.kind = ev.target.value; S.viewing = false; renderList(); renderDetail(); }
 });
 
@@ -1213,6 +1326,7 @@ async function checkAsk() {
 if (TAURI) {
   TAURI.event.listen('ask', checkAsk);
   TAURI.event.listen('approve', showApprovals);
+  TAURI.event.listen('import', checkImport);
   TAURI.event.listen('sync', async () => {
     if (!S.boot) return;
     S.boot.sync = await invoke('sync_status');
@@ -1246,4 +1360,5 @@ start().then(async () => {
   if (sheet === 'edit') openEditor(S.items.find((i) => i.name === S.selected));
   if (sheet === 'activity') openActivity();
   if (sheet === 'settings') openSettings();
+  if (sheet === 'import') openImport(await invoke('import_open', { path: 'passwords.csv' }));
 });

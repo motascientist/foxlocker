@@ -37,13 +37,14 @@ SHOTS = [
     ("18-approve", "?stage=unlocked&select=DATABASE_URL&sheet=approve&lang={lang}&theme={theme}", 1120, 720),
     ("19-review", "?stage=unlocked&select=DATABASE_URL&sheet=review&lang={lang}&theme={theme}", 1120, 720),
     ("20-replaced", "?stage=replaced&lang={lang}&theme={theme}", 1120, 720),
+    ("21-import", "?stage=unlocked&select=CLOUD_CONSOLE&sheet=import&lang={lang}&theme={theme}", 1120, 720),
     ("09-narrow", "?stage=unlocked&lang={lang}&theme={theme}", 460, 720),
 ]
 
 # The tutorial pictures in docs/<lang>/, taken in the dark theme.
 DOCS = {"01-lock": "lock", "02-main": "main", "03-revealed": "revealed", "04-new": "new", "05-activity": "activity",
         "06-settings": "settings", "07-welcome": "welcome", "08-create": "create", "10-recovery-words": "recovery-words",
-        "11-token": "token", "13-new-note": "new-note", "16-new-computer": "new-computer", "17-github": "github", "18-approve": "approve"}
+        "11-token": "token", "13-new-note": "new-note", "16-new-computer": "new-computer", "17-github": "github", "18-approve": "approve", "21-import": "import"}
 
 errors = []
 with sync_playwright() as p:

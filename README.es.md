@@ -92,6 +92,21 @@ FoxLocker borra la contraseña copiada a los 30 segundos y se bloquea solo tras 
 
 Para ordenar, haz clic en **New folder** en la columna izquierda. Para mover una entrada, haz clic en **Edit** y elige otra carpeta.
 
+## Trae tus contraseñas de Chrome o de Bitwarden
+
+No hace falta volver a escribir lo que otra aplicación ya guarda. FoxLocker lee el archivo que esa aplicación exporta.
+
+1. **Exporta desde la otra aplicación.** Chrome, Edge, Brave o Firefox: en los ajustes de contraseñas del navegador, elige **Exportar contraseñas**. Bitwarden: **Herramientas → Exportar caja fuerte**, formato `.json`, sin contraseña en el archivo.
+2. **En FoxLocker, abre Settings → Import passwords** y haz clic en **Choose the exported file**.
+3. **Lee la lista.** Las líneas del mismo sitio y el mismo usuario se convierten en una sola entrada. Si la misma cuenta llegó con contraseñas distintas, FoxLocker se queda con la más reciente cuando el archivo trae las fechas, y te pide elegir cuando no las trae. Lo que la caja fuerte ya tiene se deja como está.
+4. **Haz clic en Import.** Las contraseñas que no se eligieron no se pierden: quedan en la nota de la entrada.
+
+![Trae tus contraseñas de Chrome o de Bitwarden](docs/en/import.png)
+
+El archivo exportado guarda tus contraseñas en texto sin cifrar. FoxLocker lo borra al terminar, salvo que desmarques esa casilla. ¿Cambiaste de idea? **Settings → Undo the last import** lo deshace todo, mientras no se haya cambiado nada más.
+
+Con un agente de IA, el agente ejecuta `fox import <archivo> --from chrome` (o `bitwarden`). La misma lista se abre en FoxLocker para que la confirmes, y el agente solo conoce los nombres de lo que entró.
+
 ## Guarda una copia en un lugar seguro
 
 Tu bóveda es un archivo. Si el equipo deja de funcionar y no hay copia de ese archivo, las contraseñas se pierden. Elige una de estas opciones:
