@@ -36,7 +36,7 @@ const MOCK = (() => {
   const pool = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
 
   const api = {
-    boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, review: false, first_seal: false, can_restore: true, synced_elsewhere: false, config, version: '0.3.0', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
+    boot: () => ({ stage, vault_path: config.vault_path, vault_name: '', header_changed: false, review: false, first_seal: false, can_restore: true, synced_elsewhere: false, config, version: '0.3.1', sync: { enabled: true, state: 'ok', error: '', repo: 'ana/vault' } }),
     note_of: ({ name }) => items.find((i) => i.name === name)?.note || '',
     use_synced_vault: () => api.boot(),
     import_open: () => ({ file: 'passwords.csv', format: 'browser', by_command: false, has_file: true, keep_file: false, no_password: 2, other_kinds: 0, groups: [

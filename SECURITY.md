@@ -59,7 +59,7 @@ What holds:
 - "From then on" means the same program file, the same arguments one by one, the same folder and the same entries. Requests allowed by version 0.1 are not carried over.
 - `run` is refused while the vault is locked or **Agent access** is off. Every request is recorded with its command line.
 - Sealed values found in the program's output are replaced with `[NAME]` before the output leaves the app.
-- If the caller goes away (closed terminal, Ctrl+C), the program is ended. On Windows, so is everything it started.
+- If the caller goes away (closed terminal, Ctrl+C), the program is ended, and so is everything it started: a job object on Windows, a process group on Linux. A program that moves itself to another group on purpose escapes this on Linux.
 - **The command does not replace or delete what exists.** `fox set` on an existing entry, `fox import --replace` and `fox rm` are requests to the app: the window names the entries, the person allows or denies, every time, and the app makes the change, seals it and records it. With the app closed or locked they are refused.
 - Creating an entry through the app is asked as well, every time, and recorded: what the app adds is sealed as the owner's. With the app closed or locked, the command can still add a new entry to the file; it carries no seal and waits for the person at the next unlock.
 
@@ -79,13 +79,14 @@ Planned: per-entry rules (which command, which host) and a mode where the app pe
 
 ## The local pipe
 
-Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and remote clients rejected. Other local users cannot send requests under the default pipe ACL. Unix: socket with mode `0600`.
+Windows: named pipe `\\.\pipe\foxlocker-<user>`, created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and remote clients rejected. Other local users cannot send requests under the default pipe ACL. Linux: a socket with mode `0600` in the session's own folder (`$XDG_RUNTIME_DIR`), or in the app's folder where a system has none. Only the owner can enter either folder, so the socket is out of reach even before it is given its mode. It is never placed in `/tmp`.
 
 ## The app
 
 - The webview runs under a Content-Security-Policy with no inline or evaluated scripts and no network access.
 - A value is sent to the webview only when the person presses **Show**. Copy is done on the Rust side.
-- Clipboard: excluded from Windows clipboard history and cloud sync, cleared after the configured time if unchanged.
+- Clipboard: cleared after the configured time if unchanged. On Windows a secret is kept out of the clipboard history and of cloud sync. On Linux it carries the hint that clipboard managers with a history look for (`x-kde-passwordManagerHint`); a manager that ignores the hint keeps what it saw.
+- On Linux a new file is readable by every account of the machine unless it is made otherwise. The app's folder (`~/.config/foxlocker`), this computer's key, the settings, the record of what was run and the vault file are created for their owner only (`0700` for folders, `0600` for files). A Windows profile is private already.
 - The app and the command hold the vault while they read, change and write it, so two of them never undo each other's change, and the app refuses to save over a file that was written since it read it. Files are flushed to the disk before they replace the old ones. A sync client or an editor does not take part in this: what they write is found by the seal.
 - The unlocked private key is held in process memory until lock, auto-lock or exit. Memory is not locked against swapping.
 - What the Rust side holds only for a moment is overwritten when it is done with it: the passphrase and the recovery words as typed, a value or a note opened to be copied, sealed again or handed to a program, a generated value, and the app's copy of what a program received. This shortens how long a secret can be found in a memory dump or a crash report. It does not reach the copies other code makes: the window (a passphrase typed, a value shown), the channel between the window and the Rust side, the clipboard, the encryption library's own working memory, and the environment of a program that was started.

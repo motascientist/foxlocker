@@ -32,7 +32,7 @@ Daí em diante, cada alteração vira um commit, enviado em segundo plano. Repos
 
 ## Scripts e agentes de IA
 
-O `fox.exe` é um download separado, ao lado do aplicativo na [página da versão](https://github.com/motascientist/foxlocker/releases/latest). Ele conversa com o aplicativo aberto; os valores nunca chegam ao terminal.
+O `fox` (`fox.exe` no Windows) é um download separado, ao lado do aplicativo na [página da versão](https://github.com/motascientist/foxlocker/releases/latest). Ele conversa com o aplicativo aberto; os valores nunca chegam ao terminal.
 
 ```
 fox ls                          nomes e descrições, nunca valores
@@ -78,11 +78,11 @@ Os valores são textos cifrados age padrão (base64, sem preenchimento) com `{"n
 
 ## Segurança
 
-Versão 0.2. O Windows é a plataforma testada. **O código não passou por revisão de segurança independente.** Leia o [SECURITY.md](../SECURITY.md) (em inglês) para saber o que o desenho protege e o que não protege, antes de confiar a ele algo importante.
+Windows e Linux são as plataformas testadas. No Windows os testes dirigem a janela inteira; no Linux cobrem a biblioteca, o comando contra o aplicativo em execução e um percurso pela janela numa tela virtual. **O código não passou por revisão de segurança independente.** Leia o [SECURITY.md](../SECURITY.md) (em inglês) para saber o que o desenho protege e o que não protege, antes de confiar a ele algo importante.
 
 ## Compilar
 
-Requer Rust e Node.js.
+Requer Rust e Node.js. No Linux, também as bibliotecas da janela: `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential pkg-config` (nomes do Debian e do Ubuntu).
 
 ```
 npm install
@@ -98,3 +98,20 @@ cargo build -p foxlocker -p foxlocker-cli && cargo build -p foxlocker-core --exa
 python tests/e2e.py     # comando <-> aplicativo, janela oculta
 python tests/gui.py     # a janela real pela porta de depuração do WebView2 (Windows)
 ```
+
+No Linux o `tests/e2e.py` precisa de uma tela; uma virtual serve: `dbus-run-session -- xvfb-run -a python3 tests/e2e.py`.
+
+A versão para Linux (`.deb`, AppImage e um arquivo com os dois programas) é compilada num contêiner baseado no Ubuntu 22.04, o sistema mais antigo em que ela promete rodar:
+
+```
+packaging/linux/build.sh    # precisa do Docker; deixa os arquivos em dist/linux/
+```
+
+Onde as coisas ficam: `%APPDATA%\foxlocker` no Windows, `~/.config/foxlocker` no Linux (`FOX_HOME` troca os dois).
+
+Notas do Linux:
+
+- O `.deb` instala o pacote `fox-locker`: `sudo apt remove fox-locker` tira. O cofre e a pasta `~/.config/foxlocker` ficam.
+- Um AppImage precisa do FUSE para se montar. Onde não houver, rode com `--appimage-extract-and-run`.
+- Se a janela ficar em branco numa máquina com placa NVIDIA, inicie com `WEBKIT_DISABLE_DMABUF_RENDERER=1`. É um problema conhecido do navegador embutido do sistema, não do aplicativo.
+- O token do GitHub é guardado pelo credential helper do Git. Num sistema sem nenhum (um Linux recém-instalado costuma não ter), o aplicativo avisa ao conectar: configure um, por exemplo com a CLI do GitHub (`gh auth login` e depois `gh auth setup-git`), e conecte com o campo do token vazio.

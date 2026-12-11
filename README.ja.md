@@ -27,11 +27,20 @@
 
 ## ダウンロード
 
+### Windows
+
 1. **[Windows 版 FoxLocker をダウンロード](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)** をクリックします。
 2. ダウンロードしたファイルを開きます。インストールは不要です。
 3. 初回は Windows が青い警告を表示します。新しいアプリで、Microsoft に登録されていないためです。**詳細情報** をクリックし、続けて **実行** をクリックします。
 
 Windows 10 と 11 で動きます。
+
+### Linux
+
+- **Ubuntu、Debian、Linux Mint とその派生：** **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** をダウンロードして開くか、保存したフォルダで `sudo apt install ./foxlocker_amd64.deb` を実行します。アプリと `fox` コマンドがインストールされます。
+- **そのほかのディストリビューション：** **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)** をダウンロードし、実行できるようにして（`chmod +x FoxLocker-x86_64.AppImage`）、開きます。
+
+64 ビットの Intel/AMD システムで、Ubuntu 22.04 または Debian 12 以降に対応しています。GitHub へのコピーには Git のインストールが必要です。
 
 ## はじめて使うとき：約 5 分
 
@@ -168,6 +177,8 @@ FoxLocker を使うと、Claude Code のような AI エージェントが、パ
 
 FoxLocker が開いていて、ロックが解除されている必要があります。エージェントが使えるコマンドは[技術メモ](docs/technical.md#scripts-and-ai-agents)（英語）にあります。
 
+Linux では、`fox` コマンドは `.deb` に含まれています。AppImage を使う場合は、[`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64) をダウンロードし、実行できるようにして（`chmod +x`）、`PATH` の通ったフォルダに置いてください。
+
 ## 困ったときは
 
 | 起きたこと | 対処 |
@@ -193,7 +204,7 @@ FoxLocker が開いていて、ロックが解除されている必要があり�
 いいえ。FoxLocker でパスワードをコピーし、サイトに貼り付けます。
 
 **スマートフォンや Mac で使えますか？**
-まだ使えません。Windows のみです。
+まだ使えません。現在は Windows と Linux のみです。
 
 **料金はかかりますか？**
 かかりません。

@@ -226,7 +226,7 @@ textarea.input { height: 84px; padding: 10px 12px; resize: vertical; line-height
 .nav.add { color: var(--ink-3); }
 .listmeta { display: flex; align-items: center; gap: 4px; min-height: 30px; }
 .listmeta .grow { flex: 1; }
-select.input.kindsel { height: 28px; padding: 0 4px; font-size: 12px; color: var(--ink-2); border-color: var(--line); background: transparent; }
+select.input.kindsel { height: 28px; padding: 0 26px 0 8px; font-size: 12px; color: var(--ink-2); border-color: var(--line); background-color: transparent; }
 .listmeta .iconbtn { width: 28px; height: 28px; }
 .listmeta form { flex: 1; display: flex; gap: 6px; }
 .listmeta form .input { height: 30px; }
@@ -362,7 +362,13 @@ textarea.input.tall { height: 240px; }
 .setrow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; min-height: 40px; }
 .setrow > span { font-weight: 550; }
 .section-title { font-size: 11px; font-weight: 650; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
-select.input { height: 34px; width: auto; padding: 0 8px; cursor: pointer; }
+/* Drawn here, not by the system: each platform's own list box looks like another app. */
+select.input {
+  height: 34px; width: auto; padding: 0 28px 0 8px; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b8b93' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center; background-size: 14px;
+}
 .implist { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .imp { display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 52px; }
 .imp + .imp { border-top: 1px solid var(--line); }
@@ -374,7 +380,7 @@ select.input { height: 34px; width: auto; padding: 0 8px; cursor: pointer; }
 .imp select.input { flex: none; max-width: 48%; font-size: 12.5px; }
 .imp .chip { flex: none; }
 .imp select.input.ask { border-color: var(--seal); color: var(--seal); }
-select.input.full { height: 40px; width: 100%; padding: 0 10px; }
+select.input.full { height: 40px; width: 100%; padding: 0 30px 0 10px; }
 .act { display: flex; gap: 12px; padding: 12px 0; }
 .act + .act { border-top: 1px solid var(--line); }
 .act .glyph { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--hover); color: var(--ink-2); flex: none; }

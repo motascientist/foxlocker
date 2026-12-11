@@ -125,7 +125,7 @@ pub fn load_device_key(recipient: &str) -> Option<String> {
 pub fn save_device_key(recipient: &str, wrapped: &str) -> std::io::Result<()> {
     let file = device_key_file(recipient);
     if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent)?;
+        crate::lock::private_dir(parent)?;
     }
     // Written beside and moved into place: a crash never leaves half a key.
     let beside = file.with_extension("key.new");
@@ -149,7 +149,7 @@ pub fn load_trusted_copy(recipient: &str, vault_file: &str) -> Option<String> {
 pub fn save_trusted_copy(recipient: &str, vault_file: &str, text: &str) -> std::io::Result<()> {
     let file = trusted_copy_file(recipient, vault_file);
     if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent)?;
+        crate::lock::private_dir(parent)?;
     }
     let beside = file.with_extension("trusted.new");
     crate::lock::write_whole(&file, &beside, text.as_bytes())
@@ -168,8 +168,10 @@ impl Config {
     }
 
     pub fn save(&self) -> std::io::Result<()> {
-        std::fs::create_dir_all(dir())?;
-        std::fs::write(file(), serde_json::to_string_pretty(self).expect("config serializes"))
+        crate::lock::private_dir(&dir())?;
+        // The settings name the vault and what the agent may run: the owner's business only.
+        let beside = file().with_extension("json.new");
+        crate::lock::write_whole(&file(), &beside, serde_json::to_string_pretty(self).expect("config serializes").as_bytes())
     }
 
     /// `FOX_VAULT` wins over the saved path.

@@ -27,11 +27,20 @@ TEMPLATE = """# FoxLocker
 
 ## {h_download}
 
+### Windows
+
 1. {dl1}
 2. {dl2}
 3. {dl3}
 
 {dl_req}
+
+### Linux
+
+- {dl_deb}
+- {dl_appimage}
+
+{dl_linux_req}
 
 ## {h_first}
 
@@ -167,6 +176,8 @@ TEMPLATE = """# FoxLocker
 ![{h_agent}](docs/{shots}/approve.png)
 
 {a_req}
+
+{a1_linux}
 
 ## {h_wrong}
 

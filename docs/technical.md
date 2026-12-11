@@ -32,7 +32,7 @@ From then on every change is a commit, pushed in the background. Public reposito
 
 ## Scripts and AI agents
 
-`fox.exe` is a separate download, next to the app on the [release page](https://github.com/motascientist/foxlocker/releases/latest). It talks to the running app; the values never reach the terminal.
+`fox` (`fox.exe` on Windows) is a separate download, next to the app on the [release page](https://github.com/motascientist/foxlocker/releases/latest). It talks to the running app; the values never reach the terminal.
 
 ```
 fox ls                          names and descriptions, never values
@@ -78,11 +78,11 @@ The values are standard age ciphertexts (base64, unpadded) holding `{"n": name, 
 
 ## Security
 
-Version 0.2. Windows is the tested platform. **The code has not had an independent security review.** Read [SECURITY.md](../SECURITY.md) for what the design protects and what it does not, before trusting it with anything that matters.
+Windows and Linux are the tested platforms. On Windows the tests drive the whole window; on Linux they cover the library, the command against the running app, and a walk through the window on a virtual screen. **The code has not had an independent security review.** Read [SECURITY.md](../SECURITY.md) for what the design protects and what it does not, before trusting it with anything that matters.
 
 ## Build
 
-Requires Rust and Node.js.
+Requires Rust and Node.js. On Linux also the libraries of the window: `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential pkg-config` (Debian and Ubuntu names).
 
 ```
 npm install
@@ -98,3 +98,20 @@ cargo build -p foxlocker -p foxlocker-cli && cargo build -p foxlocker-core --exa
 python tests/e2e.py     # command <-> app, hidden window
 python tests/gui.py     # the real window over the WebView2 debugging port (Windows)
 ```
+
+On Linux `tests/e2e.py` needs a screen; a virtual one will do: `dbus-run-session -- xvfb-run -a python3 tests/e2e.py`.
+
+The Linux release (`.deb`, AppImage and an archive with the two programs) is built in a container based on Ubuntu 22.04, the oldest system it is promised to run on:
+
+```
+packaging/linux/build.sh    # needs Docker; leaves the files in dist/linux/
+```
+
+Where things are kept: `%APPDATA%\foxlocker` on Windows, `~/.config/foxlocker` on Linux (`FOX_HOME` overrides both).
+
+Linux notes:
+
+- The `.deb` installs the package `fox-locker`: `sudo apt remove fox-locker` takes it out. The vault and `~/.config/foxlocker` stay.
+- An AppImage needs FUSE to mount itself. Where there is none, run it with `--appimage-extract-and-run`.
+- If the window stays blank on a machine with an NVIDIA card, start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1`. It is a known problem of the system's web view, not of the app.
+- A GitHub token is kept by Git's credential helper. A system with none (a fresh Linux often has none) is told so when connecting: set one up, for example with the GitHub CLI (`gh auth login`, then `gh auth setup-git`), and connect with the token field empty.

@@ -314,6 +314,14 @@ try:
     client.close()
     time.sleep(0.3)
     check("with agent access off, creating an entry waits for the person too", unchanged and vault.read_text() == before)
+    if os.name != "nt":
+        # On Linux and macOS a new file is readable by every account of the machine unless it is made otherwise.
+        mode = lambda path: oct(path.stat().st_mode & 0o777)
+        inside = [p for p in home.rglob("*") if not p.is_socket()]
+        wide = [f"{p.relative_to(home)} {mode(p)}" for p in [home, *inside] if mode(p) != ("0o700" if p.is_dir() else "0o600")]
+        check("the app's folder and everything in it (settings, keys, the record of what was run) is its owner's only", not wide and (home / "config.json").exists() and (home / "activity.jsonl").exists(), str(wide) + str([p.name for p in inside]))
+        check("and the vault file itself", mode(vault) == "0o600", mode(vault))
+        check("the channel the fox command uses is open to its owner only", mode(pathlib.Path(pipe)) == "0o600", mode(pathlib.Path(pipe)))
 finally:
     app.kill()
     app.wait()

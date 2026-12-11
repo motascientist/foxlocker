@@ -255,12 +255,16 @@ impl Inner {
     }
 
     pub fn record(&mut self, entry: Activity) {
-        let _ = std::fs::create_dir_all(config::dir());
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(config::activity_file())
+        let _ = foxlocker_core::lock::private_dir(&config::dir());
+        let mut options = std::fs::OpenOptions::new();
+        options.create(true).append(true);
+        // The list of what was run and with which entries is the owner's only.
+        #[cfg(unix)]
         {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        if let Ok(mut f) = options.open(config::activity_file()) {
             let _ = writeln!(f, "{}", serde_json::to_string(&entry).unwrap());
         }
         self.activity.push(entry);
@@ -534,11 +538,11 @@ fn copy(state: State<Shared>, name: String, field: String) -> Result<u32, String
     if secret && seconds > 0 {
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(seconds as u64));
-            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+            let _ = with_clipboard(|clipboard| {
                 if clipboard.get_text().map(|t| t == *text).unwrap_or(false) {
                     let _ = clipboard.clear();
                 }
-            }
+            });
         });
     }
     Ok(if secret { seconds } else { 0 })
@@ -553,11 +557,11 @@ fn copy_text(state: State<Shared>, text: String, secret: bool) -> Result<(), Str
         // Recovery words and the like leave the clipboard as passwords do.
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(seconds as u64));
-            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+            let _ = with_clipboard(|clipboard| {
                 if clipboard.get_text().map(|t| t == *text).unwrap_or(false) {
                     let _ = clipboard.clear();
                 }
-            }
+            });
         });
     }
     Ok(())
@@ -624,8 +628,7 @@ fn restore_trusted(state: State<Shared>) -> Result<Boot, String> {
         std::fs::rename(&path, path.with_file_name(format!("{name}.replaced-{stamp}"))).map_err(|e| e.to_string())?;
     }
     let beside = path.with_file_name(format!("{name}.restoring"));
-    std::fs::write(&beside, &text).map_err(|e| e.to_string())?;
-    std::fs::rename(&beside, &path).map_err(|e| e.to_string())?;
+    foxlocker_core::lock::write_whole(&path, &beside, text.as_bytes()).map_err(|e| e.to_string())?;
     inner.vault = None;
     inner.mtime = None;
     inner.key = None;
@@ -741,21 +744,50 @@ fn put_on_clipboard(text: &str, secret: bool) -> Result<(), String> {
     Err(last)
 }
 
+/// The clipboard of the system. On Linux what was copied lives in the
+/// program that copied it, so one connection is kept for as long as the app
+/// runs; elsewhere a new one is opened each time.
+fn with_clipboard<R>(act: impl FnOnce(&mut arboard::Clipboard) -> R) -> Result<R, String> {
+    #[cfg(target_os = "linux")]
+    {
+        static HELD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
+        let mut held = HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if held.is_none() {
+            *held = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
+        }
+        Ok(act(held.as_mut().expect("just set")))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        Ok(act(&mut clipboard))
+    }
+}
+
 fn try_put_on_clipboard(text: &str, secret: bool) -> Result<(), String> {
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
-    #[cfg(windows)]
-    {
-        use arboard::SetExtWindows;
-        let set = clipboard.set();
-        // Secrets stay out of the Windows clipboard history and cloud sync.
-        let set = if secret { set.exclude_from_history().exclude_from_cloud() } else { set };
-        set.text(text.to_string()).map_err(|e| e.to_string())
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = secret;
-        clipboard.set_text(text.to_string()).map_err(|e| e.to_string())
-    }
+    with_clipboard(|clipboard| {
+        #[cfg(windows)]
+        {
+            use arboard::SetExtWindows;
+            let set = clipboard.set();
+            // Secrets stay out of the Windows clipboard history and cloud sync.
+            let set = if secret { set.exclude_from_history().exclude_from_cloud() } else { set };
+            set.text(text.to_string()).map_err(|e| e.to_string())
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use arboard::SetExtLinux;
+            let set = clipboard.set();
+            // The hint clipboard managers that keep a history look for (KDE's Klipper and others).
+            let set = if secret { set.exclude_from_history() } else { set };
+            set.text(text.to_string()).map_err(|e| e.to_string())
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        {
+            let _ = secret;
+            clipboard.set_text(text.to_string()).map_err(|e| e.to_string())
+        }
+    })?
 }
 
 #[derive(Deserialize)]

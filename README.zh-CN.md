@@ -27,11 +27,20 @@
 
 ## 下载
 
+### Windows
+
 1. 点击 **[下载 Windows 版 FoxLocker](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)**。
 2. 打开下载好的文件。不需要安装。
 3. 第一次打开时，Windows 会显示一个蓝色警告，因为这是个新应用，还没有在微软登记。点击 **更多信息**，再点击 **仍要运行**。
 
 支持 Windows 10 和 11。
+
+### Linux
+
+- **Ubuntu、Debian、Linux Mint 及其衍生版：** 下载 **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** 并打开，或者在保存它的文件夹里运行 `sudo apt install ./foxlocker_amd64.deb`。它会安装应用和 `fox` 命令。
+- **其他发行版：** 下载 **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)**，给它执行权限（`chmod +x FoxLocker-x86_64.AppImage`），然后打开。
+
+支持 64 位 Intel/AMD 系统，Ubuntu 22.04 或 Debian 12 及更新版本。同步到 GitHub 需要安装 Git。
 
 ## 第一次使用：大约 5 分钟
 
@@ -168,6 +177,8 @@ FoxLocker 可以让 AI 智能体（agent，例如 Claude Code）使用某个密�
 
 FoxLocker 必须处于打开并已解锁的状态。智能体可以使用的命令见[技术说明](docs/technical.md#scripts-and-ai-agents)（英文）。
 
+在 Linux 上，`fox` 命令随 `.deb` 一起安装。使用 AppImage 时，请下载 [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64)，给它执行权限（`chmod +x`），并放到 `PATH` 中的某个文件夹里。
+
 ## 遇到问题时
 
 | 发生了什么 | 怎么办 |
@@ -193,7 +204,7 @@ FoxLocker 必须处于打开并已解锁的状态。智能体可以使用的命�
 不会。你在 FoxLocker 里复制密码，再粘贴到网站上。
 
 **能在手机或 Mac 上用吗？**
-暂时不能，目前只支持 Windows。
+暂时不能，目前只支持 Windows 和 Linux。
 
 **要花多少钱？**
 不用花钱。

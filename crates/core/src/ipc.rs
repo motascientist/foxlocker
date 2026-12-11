@@ -124,8 +124,12 @@ pub fn endpoint() -> String {
     if cfg!(windows) {
         format!(r"\\.\pipe\foxlocker-{user}")
     } else {
-        let base = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into());
-        format!("{base}/foxlocker-{user}.sock")
+        // The session's own folder, which only this account can enter. Where a
+        // system has none, the app's folder: never a place others can write to.
+        match std::env::var("XDG_RUNTIME_DIR") {
+            Ok(base) if !base.is_empty() => format!("{base}/foxlocker-{user}.sock"),
+            _ => crate::config::dir().join("fox.sock").display().to_string(),
+        }
     }
 }
 

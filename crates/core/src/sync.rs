@@ -276,6 +276,13 @@ pub fn is_public(owner: &str, name: &str) -> Result<bool, String> {
     }
 }
 
+/// Is Git set up to keep a credential (system keyring, Git Credential Manager, the GitHub CLI...)?
+fn has_credential_helper() -> bool {
+    let mut command = base();
+    command.args(["config", "--get-regexp", r"^credential\.(.*\.)?helper$"]);
+    command.output().map(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim().is_empty()).unwrap_or(false)
+}
+
 fn credential(action: &str, owner: &str, token: &str) -> Result<(), String> {
     let mut command = base();
     command.args(["credential", action]).stdin(Stdio::piped()).stdout(Stdio::null());
@@ -295,6 +302,11 @@ pub fn connect(owner: &str, name: &str, token: &str, dest: &Path) -> Result<Path
     }
     // With no token, Git uses whatever credential the machine already has.
     if !token.is_empty() {
+        // Git keeps a token only through a credential helper. Without one the
+        // first sync would work and every later one would fail.
+        if !has_credential_helper() {
+            return Err("no_helper".into());
+        }
         credential("approve", owner, token)?;
     }
     // The user name in the URL keeps this credential apart from any other

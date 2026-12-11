@@ -52,6 +52,10 @@ async fn listen(app: AppHandle, shared: Shared) -> std::io::Result<()> {
 async fn listen(app: AppHandle, shared: Shared) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let path = ipc::endpoint();
+    // In the app's own folder the socket is out of reach before it even has its mode.
+    if let Some(parent) = std::path::Path::new(&path).parent().filter(|p| p.starts_with(foxlocker_core::config::dir())) {
+        foxlocker_core::lock::private_dir(parent)?;
+    }
     let _ = std::fs::remove_file(&path);
     let listener = tokio::net::UnixListener::bind(&path)?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
@@ -199,6 +203,9 @@ where
         .kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    // A group of its own, so that what the program starts can be ended with it.
+    #[cfg(unix)]
+    command.process_group(0);
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(e) => {
@@ -268,6 +275,13 @@ where
             send(&mut write, &Response::Exit { code }).await;
         }
         None => {
+            // The whole group: the program and whatever it started.
+            #[cfg(unix)]
+            if let Some(pid) = child.id() {
+                unsafe {
+                    libc::killpg(pid as libc::pid_t, libc::SIGKILL);
+                }
+            }
             let _ = child.kill().await;
             // Dropping the job ends everything the program started.
             #[cfg(windows)]

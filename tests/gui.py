@@ -498,6 +498,10 @@ try:
         check("and the repeated ones can be listed on their own", until(lambda: sorted(r.get_attribute("data-name") for r in page.locator(".row").all()) == ["FLOW_AGAIN", "FLOW_RIGHT"]))
         page.select_option("select[data-in=kindfilter]", "*")
 
+        # What the fox command changes shows up in the list at once, without the window being clicked.
+        code, out, err, shown, always = fox_change("once", "set", "MADE_BY_FOX", "--plain", "not-a-secret", "--title", "Made by fox")
+        check("an entry made through the fox command appears in the list right away", code == 0 and until(lambda: page.locator(".row[data-name=MADE_BY_FOX]").count() == 1, 8), out + err)
+
         page.click("[data-act=settings]")
         page.click("[data-act=showRecoveryAsk]")
         page.fill("#pcur", PASS)

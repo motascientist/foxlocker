@@ -25,11 +25,20 @@ A password manager that lives on your own computer. No account, no subscription,
 
 ## Download
 
+### Windows
+
 1. Click **[Download FoxLocker for Windows](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)**.
 2. Open the file you downloaded. There is nothing to install.
 3. The first time, Windows shows a blue warning, because the app is new and not registered with Microsoft. Click **More info**, then **Run anyway**.
 
 Works on Windows 10 and 11.
+
+### Linux
+
+- **Ubuntu, Debian, Linux Mint and relatives:** download **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** and open it, or run `sudo apt install ./foxlocker_amd64.deb` in the folder where it was saved. It installs the app and the `fox` command.
+- **Any other distribution:** download **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)**, allow it to run (`chmod +x FoxLocker-x86_64.AppImage`) and open it.
+
+Works on 64-bit Intel/AMD systems from Ubuntu 22.04 or Debian 12 on. The copy on GitHub needs Git installed.
 
 ## First time: about 5 minutes
 
@@ -166,6 +175,8 @@ The agent can also ask to add, replace or delete an entry. FoxLocker asks you ev
 
 FoxLocker has to be open and unlocked. The commands the agent can use are in the [technical notes](docs/technical.md#scripts-and-ai-agents).
 
+On Linux the `fox` command comes with the `.deb`. With the AppImage, download [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64), allow it to run (`chmod +x`) and put it in a folder of your `PATH`.
+
 ## If something goes wrong
 
 | What happened | What to do |
@@ -191,7 +202,7 @@ No. FoxLocker connects only when you ask for it: for the GitHub copy, and when y
 No. You copy the password in FoxLocker and paste it on the website.
 
 **Does it work on a phone or a Mac?**
-Not yet. Windows only.
+Not yet. Windows and Linux only.
 
 **What does it cost?**
 Nothing.

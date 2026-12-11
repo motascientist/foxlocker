@@ -44,9 +44,16 @@ pub fn hold(vault: &Path) -> std::io::Result<Held> {
 pub fn hold_for(vault: &Path, wait: Duration) -> std::io::Result<Held> {
     let path = lock_file(vault);
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        private_dir(parent)?;
     }
-    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).truncate(false).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let file = options.open(&path)?;
     let started = Instant::now();
     loop {
         match file.try_lock() {
@@ -63,11 +70,44 @@ pub fn hold_for(vault: &Path, wait: Duration) -> std::io::Result<Held> {
     }
 }
 
+/// Opens a file to be written from the start, readable by its owner only.
+/// On Unix a new file would otherwise be readable by every account of the
+/// machine; a Windows profile is private already.
+pub fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let file = options.open(path)?;
+    // One that was already there keeps the mode it had: tighten it.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(file)
+}
+
+/// Creates a folder of the app's own, which only its owner can enter.
+pub fn private_dir(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(path)?;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(path)
+}
+
 /// Writes `bytes` beside `path` and moves them into place, after they reached
 /// the disk: a crash or a power cut leaves the old file or the new one, never
 /// half of either.
 pub fn write_whole(path: &Path, beside: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut file = std::fs::File::create(beside)?;
+    let mut file = create_private(beside)?;
     file.write_all(bytes)?;
     file.sync_all()?;
     drop(file);

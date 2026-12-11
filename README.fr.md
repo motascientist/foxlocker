@@ -27,11 +27,20 @@ Un gestionnaire de mots de passe qui vit sur votre propre ordinateur. Sans compt
 
 ## Télécharger
 
+### Windows
+
 1. Cliquez sur **[Télécharger FoxLocker pour Windows](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)**.
 2. Ouvrez le fichier téléchargé. Il n’y a rien à installer.
 3. La première fois, Windows affiche un avertissement bleu, parce que l’application est nouvelle et n’est pas enregistrée auprès de Microsoft. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
 
 Fonctionne sous Windows 10 et 11.
+
+### Linux
+
+- **Ubuntu, Debian, Linux Mint et dérivées :** téléchargez **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** et ouvrez-le, ou lancez `sudo apt install ./foxlocker_amd64.deb` dans le dossier où il a été enregistré. Il installe l’application et la commande `fox`.
+- **Toute autre distribution :** téléchargez **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)**, rendez-le exécutable (`chmod +x FoxLocker-x86_64.AppImage`) et ouvrez-le.
+
+Fonctionne sur les systèmes Intel/AMD 64 bits, à partir d’Ubuntu 22.04 ou de Debian 12. La copie sur GitHub nécessite que Git soit installé.
 
 ## Première fois : environ 5 minutes
 
@@ -168,6 +177,8 @@ L’agent peut aussi demander à créer, remplacer ou supprimer une entrée. Fox
 
 FoxLocker doit être ouvert et déverrouillé. Les commandes que l’agent peut utiliser sont dans les [notes techniques](docs/technical.md#scripts-and-ai-agents) (en anglais).
 
+Sous Linux, la commande `fox` est fournie avec le `.deb`. Avec l’AppImage, téléchargez [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64), rendez-le exécutable (`chmod +x`) et placez-le dans un dossier de votre `PATH`.
+
 ## En cas de problème
 
 | Ce qui s’est passé | Que faire |
@@ -193,7 +204,7 @@ Non. FoxLocker ne se connecte que lorsque vous le demandez : pour la copie GitHu
 Non. Vous copiez le mot de passe dans FoxLocker et vous le collez sur le site.
 
 **Fonctionne-t-il sur téléphone ou sur Mac ?**
-Pas encore. Windows uniquement.
+Pas encore. Windows et Linux uniquement.
 
 **Combien ça coûte ?**
 Rien.

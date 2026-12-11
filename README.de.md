@@ -27,11 +27,20 @@ Ein Passwort-Manager, der ganz auf Ihrem eigenen Computer läuft. Ohne Konto, oh
 
 ## Herunterladen
 
+### Windows
+
 1. Klicken Sie auf **[FoxLocker für Windows herunterladen](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)**.
 2. Öffnen Sie die heruntergeladene Datei. Es muss nichts installiert werden.
 3. Beim ersten Mal zeigt Windows eine blaue Warnung, weil die App neu und bei Microsoft nicht registriert ist. Klicken Sie auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
 
 Läuft unter Windows 10 und 11.
+
+### Linux
+
+- **Ubuntu, Debian, Linux Mint und Verwandte:** Laden Sie **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** herunter und öffnen Sie die Datei, oder führen Sie `sudo apt install ./foxlocker_amd64.deb` in dem Ordner aus, in dem sie gespeichert wurde. Installiert werden die App und der Befehl `fox`.
+- **Jede andere Distribution:** Laden Sie **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)** herunter, machen Sie die Datei ausführbar (`chmod +x FoxLocker-x86_64.AppImage`) und öffnen Sie sie.
+
+Läuft auf 64-Bit-Systemen mit Intel- oder AMD-Prozessor ab Ubuntu 22.04 oder Debian 12. Für die Kopie auf GitHub muss Git installiert sein.
 
 ## Das erste Mal: etwa 5 Minuten
 
@@ -168,6 +177,8 @@ Der Agent kann auch darum bitten, einen Eintrag anzulegen, zu ersetzen oder zu l
 
 FoxLocker muss geöffnet und entsperrt sein. Die Befehle, die der Agent benutzen kann, stehen in den [technischen Hinweisen](docs/technical.md#scripts-and-ai-agents) (auf Englisch).
 
+Unter Linux ist der Befehl `fox` im `.deb` enthalten. Beim AppImage laden Sie [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64) herunter, machen die Datei ausführbar (`chmod +x`) und legen sie in einen Ordner Ihres `PATH`.
+
 ## Wenn etwas schiefgeht
 
 | Was passiert ist | Was zu tun ist |
@@ -193,7 +204,7 @@ Nein. FoxLocker verbindet sich nur, wenn Sie es verlangen: für die GitHub-Kopie
 Nein. Sie kopieren das Passwort in FoxLocker und fügen es auf der Website ein.
 
 **Läuft es auf dem Handy oder auf dem Mac?**
-Noch nicht. Nur unter Windows.
+Noch nicht. Nur Windows und Linux.
 
 **Was kostet es?**
 Nichts.

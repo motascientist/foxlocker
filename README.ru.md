@@ -27,11 +27,20 @@
 
 ## Скачать
 
+### Windows
+
 1. Нажмите **[Скачать FoxLocker для Windows](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)**.
 2. Откройте скачанный файл. Устанавливать ничего не нужно.
 3. В первый раз Windows покажет синее предупреждение: приложение новое и не зарегистрировано в Microsoft. Нажмите **Подробнее**, затем **Выполнить в любом случае**.
 
 Работает в Windows 10 и 11.
+
+### Linux
+
+- **Ubuntu, Debian, Linux Mint и родственные системы:** скачайте **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** и откройте его или выполните `sudo apt install ./foxlocker_amd64.deb` в папке, куда он был сохранён. Устанавливаются приложение и команда `fox`.
+- **Любой другой дистрибутив:** скачайте **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)**, разрешите запуск (`chmod +x FoxLocker-x86_64.AppImage`) и откройте файл.
+
+Работает на 64-разрядных системах Intel/AMD, начиная с Ubuntu 22.04 или Debian 12. Для копии на GitHub должен быть установлен Git.
 
 ## Первый раз: около 5 минут
 
@@ -168,6 +177,8 @@ FoxLocker позволяет ИИ-агенту, например Claude Code, и
 
 FoxLocker должен быть открыт и разблокирован. Команды, которыми может пользоваться агент, описаны в [технических заметках](docs/technical.md#scripts-and-ai-agents) (на английском).
 
+В Linux команда `fox` устанавливается вместе с `.deb`. Если вы используете AppImage, скачайте [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64), разрешите запуск (`chmod +x`) и положите файл в папку из вашего `PATH`.
+
 ## Если что-то пошло не так
 
 | Что случилось | Что делать |
@@ -193,7 +204,7 @@ FoxLocker должен быть открыт и разблокирован. Ко
 Нет. Вы копируете пароль в FoxLocker и вставляете его на сайте.
 
 **Работает ли он на телефоне или Mac?**
-Пока нет. Только Windows.
+Пока нет. Только Windows и Linux.
 
 **Сколько это стоит?**
 Нисколько.

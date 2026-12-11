@@ -25,11 +25,20 @@ Um gerenciador de senhas que mora no seu computador. Sem conta, sem assinatura, 
 
 ## Baixar
 
+### Windows
+
 1. Clique em **[Baixar o FoxLocker para Windows](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)**.
 2. Abra o arquivo baixado. Não há nada para instalar.
 3. Na primeira vez, o Windows mostra um aviso azul, porque o aplicativo é novo e não está registrado na Microsoft. Clique em **Mais informações** e depois em **Executar assim mesmo**.
 
 Funciona no Windows 10 e no 11.
+
+### Linux
+
+- **Ubuntu, Debian, Linux Mint e parentes:** baixe o **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** e abra o arquivo, ou rode `sudo apt install ./foxlocker_amd64.deb` na pasta onde ele foi salvo. Ele instala o aplicativo e o comando `fox`.
+- **Qualquer outra distribuição:** baixe o **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)**, permita que ele execute (`chmod +x FoxLocker-x86_64.AppImage`) e abra.
+
+Funciona em sistemas Intel/AMD de 64 bits, a partir do Ubuntu 22.04 ou do Debian 12. A cópia no GitHub precisa do Git instalado.
 
 ## Primeira vez: cerca de 5 minutos
 
@@ -166,6 +175,8 @@ O agente também pode pedir para criar, trocar ou apagar um item. O FoxLocker pe
 
 O FoxLocker precisa estar aberto e destrancado. Os comandos que o agente pode usar estão nas [notas técnicas](docs/technical.pt-BR.md#scripts-e-agentes-de-ia).
 
+No Linux, o comando `fox` vem junto com o `.deb`. Com o AppImage, baixe o [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64), permita que ele execute (`chmod +x`) e coloque numa pasta do seu `PATH`.
+
 ## Se algo der errado
 
 | O que aconteceu | O que fazer |
@@ -191,7 +202,7 @@ Não. O FoxLocker só se conecta quando você pede: para a cópia no GitHub, e q
 Não. Você copia a senha no FoxLocker e cola no site.
 
 **Funciona no celular ou no Mac?**
-Ainda não. Só no Windows.
+Ainda não. Só Windows e Linux.
 
 **Quanto custa?**
 Nada.

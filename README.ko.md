@@ -27,11 +27,20 @@
 
 ## 다운로드
 
+### Windows
+
 1. **[Windows용 FoxLocker 다운로드](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)** 링크를 클릭합니다.
 2. 다운로드한 파일을 엽니다. 설치할 것은 없습니다.
 3. 처음 열 때 Windows가 파란 경고를 보여 줍니다. 새 앱이라 Microsoft에 등록되어 있지 않기 때문입니다. **추가 정보**를 클릭한 다음 **실행**을 클릭합니다.
 
 Windows 10과 11에서 동작합니다.
+
+### Linux
+
+- **Ubuntu, Debian, Linux Mint 및 그 계열:** **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** 파일을 내려받아 열거나, 저장한 폴더에서 `sudo apt install ./foxlocker_amd64.deb`를 실행합니다. 앱과 `fox` 명령이 설치됩니다.
+- **그 밖의 배포판:** **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)** 파일을 내려받아 실행 권한을 주고(`chmod +x FoxLocker-x86_64.AppImage`) 엽니다.
+
+64비트 Intel/AMD 시스템에서, Ubuntu 22.04 또는 Debian 12 이상에서 작동합니다. GitHub 사본을 쓰려면 Git이 설치되어 있어야 합니다.
 
 ## 처음 사용할 때: 약 5분
 
@@ -168,6 +177,8 @@ FoxLocker를 쓰면 Claude Code 같은 AI 에이전트가 비밀번호나 토큰
 
 FoxLocker가 열려 있고 잠금이 해제되어 있어야 합니다. 에이전트가 쓸 수 있는 명령은 [기술 문서](docs/technical.md#scripts-and-ai-agents)(영어)에 있습니다.
 
+Linux에서는 `fox` 명령이 `.deb`에 함께 들어 있습니다. AppImage를 쓰는 경우에는 [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64) 파일을 내려받아 실행 권한을 주고(`chmod +x`) `PATH`에 있는 폴더에 넣으세요.
+
 ## 문제가 생겼을 때
 
 | 상황 | 해결 방법 |
@@ -193,7 +204,7 @@ FoxLocker가 열려 있고 잠금이 해제되어 있어야 합니다. 에이전
 아니요. FoxLocker에서 비밀번호를 복사해 웹사이트에 붙여 넣습니다.
 
 **휴대폰이나 Mac에서 쓸 수 있나요?**
-아직은 안 됩니다. Windows 전용입니다.
+아직은 안 됩니다. 지금은 Windows와 Linux만 지원합니다.
 
 **비용은 얼마인가요?**
 무료입니다.

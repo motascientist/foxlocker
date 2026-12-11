@@ -1428,7 +1428,11 @@ if (TAURI) {
     if (S.boot.sync.state !== 'syncing' && !S.sheet) await refresh(); else renderRail();
     if (S.sheet === 'settings' && !document.getElementById('ghtoken')?.value && !document.getElementById('pcur')) openSettings();
   });
-  TAURI.event.listen('activity', () => { if (S.sheet === 'activity') openActivity(); });
+  // Something was done through the fox command: the record of it, and the list it may have changed.
+  TAURI.event.listen('activity', () => {
+    if (S.sheet === 'activity') openActivity();
+    else if (S.boot?.stage === 'unlocked' && !S.sheet) refresh();
+  });
 }
 
 start().then(async () => {

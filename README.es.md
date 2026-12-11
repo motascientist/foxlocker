@@ -27,11 +27,20 @@ Un gestor de contraseñas que vive en tu propio equipo. Sin cuenta, sin suscripc
 
 ## Descargar
 
+### Windows
+
 1. Haz clic en **[Descargar FoxLocker para Windows](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker.exe)**.
 2. Abre el archivo descargado. No hay nada que instalar.
 3. La primera vez, Windows muestra un aviso azul, porque la aplicación es nueva y no está registrada en Microsoft. Haz clic en **Más información** y luego en **Ejecutar de todas formas**.
 
 Funciona en Windows 10 y 11.
+
+### Linux
+
+- **Ubuntu, Debian, Linux Mint y derivadas:** descarga **[foxlocker_amd64.deb](https://github.com/motascientist/foxlocker/releases/latest/download/foxlocker_amd64.deb)** y ábrelo, o ejecuta `sudo apt install ./foxlocker_amd64.deb` en la carpeta donde se guardó. Instala la aplicación y el comando `fox`.
+- **Cualquier otra distribución:** descarga **[FoxLocker-x86_64.AppImage](https://github.com/motascientist/foxlocker/releases/latest/download/FoxLocker-x86_64.AppImage)**, dale permiso de ejecución (`chmod +x FoxLocker-x86_64.AppImage`) y ábrelo.
+
+Funciona en sistemas Intel/AMD de 64 bits, a partir de Ubuntu 22.04 o Debian 12. La copia en GitHub necesita tener Git instalado.
 
 ## Primera vez: unos 5 minutos
 
@@ -168,6 +177,8 @@ El agente también puede pedir crear, reemplazar o borrar una entrada. FoxLocker
 
 FoxLocker tiene que estar abierto y desbloqueado. Los comandos que el agente puede usar están en las [notas técnicas](docs/technical.md#scripts-and-ai-agents) (en inglés).
 
+En Linux, el comando `fox` viene con el `.deb`. Con el AppImage, descarga [`fox`](https://github.com/motascientist/foxlocker/releases/latest/download/fox-linux-x86_64), dale permiso de ejecución (`chmod +x`) y colócalo en una carpeta de tu `PATH`.
+
 ## Si algo sale mal
 
 | Qué pasó | Qué hacer |
@@ -193,7 +204,7 @@ No. FoxLocker solo se conecta cuando tú lo pides: para la copia en GitHub, y cu
 No. Copias la contraseña en FoxLocker y la pegas en el sitio web.
 
 **¿Funciona en el teléfono o en Mac?**
-Todavía no. Solo en Windows.
+Todavía no. Solo Windows y Linux.
 
 **¿Cuánto cuesta?**
 Nada.
